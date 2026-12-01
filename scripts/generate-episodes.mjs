@@ -58,9 +58,13 @@ const durationIso = (value) => {
   return "PT" + Math.max(0, seconds) + "S";
 };
 
-const response = await fetch(FEED_URL, { headers: { "user-agent": "AgoraRiminiPodcastSite/1.0" } });
-if (!response.ok) throw new Error("Feed Spreaker non disponibile: HTTP " + response.status);
-const xml = await response.text();
+const archiveOnly = process.argv.includes("--archive-only");
+let xml = "";
+if (!archiveOnly) {
+  const response = await fetch(FEED_URL, { headers: { "user-agent": "AgoraRiminiPodcastSite/1.0" } });
+  if (!response.ok) throw new Error("Feed Spreaker non disponibile: HTTP " + response.status);
+  xml = await response.text();
+}
 const rawItems = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map((m) => m[1]);
 
 const allEpisodes = rawItems.map((item) => {
@@ -79,7 +83,7 @@ const allEpisodes = rawItems.map((item) => {
   };
 }).filter((episode) => episode.id && episode.title);
 
-if (!allEpisodes.length) throw new Error("Il feed non contiene puntate utilizzabili.");
+if (!archiveOnly && !allEpisodes.length) throw new Error("Il feed non contiene puntate utilizzabili.");
 const archive = new Map();
 // Recover previously published pages before importing the feed. Never remove them.
 if (existsSync(OUTPUT_DIR)) {
@@ -114,6 +118,7 @@ for (const episode of allEpisodes) {
     ...episode, slug: existing?.slug || slugify(episode.title) + "-" + episode.id
   });
 }
+if (!archive.size) throw new Error('Archivio vuoto');
 const episodes = [...archive.values()].sort((a, b) => (new Date(b.pubDate) - new Date(a.pubDate)) || Number(b.id) - Number(a.id));
 
 const category = (episode) => specials.has(episode.id) ? "Puntata speciale" : interviews.has(episode.id) ? "Intervista" : "Puntata";
@@ -230,6 +235,23 @@ for (const [index, episode] of episodes.entries()) {
   const canonical = SITE_URL + "/puntate/" + slug + "/";
   const description = shortDescription(episode);
   const fullDescription = episode.description || description;
+  const seoTitles = {
+    "76304369":"Elezioni midterm USA e caso Ueno Bank in Bolivia",
+    "76112509":"Green Deal, crisi automotive europea e Commissione Covid",
+    "75974214":"Proteste al Sud e a Milano: il racconto dei media",
+    "75793653":"Hera, raccolta differenziata e proteste in Francia",
+    "75552602":"DDL antisemitismo e libertà di critica: il dibattito",
+    "75265070":"Cambiamento climatico, estrema destra e patriottismo",
+    "73164640":"Fatti di Bologna e ipocrisia politica",
+    "72874416":"Cambiamento climatico e libertà di dissenso",
+    "72729986":"Informazione sul clima e critica ai media",
+    "72637953":"Grooming gangs nel Regno Unito e ruolo dei media",
+    "72525096":"Caso Henry Nowak, cronaca e indignazione pubblica",
+    "72034786":"Rifugi climatici a Rimini e El Niño",
+    "71947148":"Digital ID, Chat Control e controllo digitale in Europa",
+    "71747938":"Digital ID europeo e libertà individuale"
+  };
+  const seoTitle = seoTitles[episode.id] || episode.title.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,"").trim() || episode.title;
   const published = isoDate(episode.pubDate);
   const ld = {
     "@context": "https://schema.org", "@type": "PodcastEpisode", name: episode.title,
@@ -259,6 +281,10 @@ ${topicBlock(topics, related)}
     updated = updated.replace(/\s*<section class="episode-topics"[\s\S]*?<\/section>\s*/g, "\n");
     updated = updated.replace(/\s*<div class="player">/, () => '\n' + topicBlock(topics, related).trim() + (topicBlock(topics, related) ? '\n' : '') + '<div class="player">');
     updated = updated.replace(/(<meta name="description" content=")[^"]*"/, (_, prefix) => prefix + escapeHtml(description) + '"');
+    updated = updated.replace(/<title>[\s\S]*?<\/title>/,()=>'<title>'+escapeHtml(seoTitle+" | Agorà Rimini Podcast")+'</title>');
+    const links = themesOf(episode).filter(t=>episodes.filter(e=>t[2].test(textOf(e))).length>=3).map(t=>'<a href="/temi/'+t[0]+'/">'+escapeHtml(t[1])+'</a>').join(" · ");
+    updated = updated.replace(/<!-- agora-themes-start -->[\s\S]*?<!-- agora-themes-end -->/g,"");
+    if(links)updated=updated.replace('</main>',()=> '<!-- agora-themes-start --><p class="related-reading">Esplora i temi: '+links+'</p><!-- agora-themes-end --></main>');
     if (!existsSync(file) || updated !== previous) writeFileSync(file, updated);
   }
   // Preserve historical title-only URLs without duplicating indexable episode pages.
