@@ -151,12 +151,29 @@ const editorialRelated = new Map(Object.entries({
   "75265070": [{ title: "Ultrastupidità", url: "/articoli/ultra-stupidita/" }],
   "72874416": [{ title: "La Distopia Europea", url: "/articoli/la-distopia-europea/" }]
 }));
-const episodeTopics = (episode, index) => {
-  return (editorialTopics.get(episode.id) || []).slice(0, 5);
+// Conservative topic matching against actual editorial text; no fabricated summaries.
+const taxonomy = [
+  ["politica-societa","Politica e società",/\b(politic\w*|govern\w*|democraz\w*|elezion\w*|societ[aà]|parlamento|referendum)\b/i],
+  ["satira","Satira e politicamente corretto",/\b(satir\w*|politicamente corretto|ironi\w*|misoginistan)\b/i],
+  ["informazione-propaganda","Informazione e propaganda",/\b(propaganda|giornalis\w*|informazione|mainstream|censura|sensazionalismo)\b/i],
+  ["liberta-espressione","Libertà di espressione",/\b(libert[àa] di (espressione|opinione|critica)|censura|dissenso)\b/i],
+  ["attualita-internazionale","Attualità internazionale",/\b(geopolitic\w*|guerra|ucraina|israele|palestina|europa|nato|francia|regno unito)\b/i],
+  ["scienza-tecnologia","Scienza e tecnologia",/\b(scienz\w*|tecnolog\w*|intelligenza artificiale|chatgpt|digital id|biolab\w*)\b/i],
+  ["economia","Economia",/\b(economi\w*|inflazione|tasse|mercat\w*|finanz\w*|salari\w*)\b/i],
+  ["ambiente","Ambiente e clima",/\b(clima\w*|ambient\w*|rifiuti|green deal|riscaldamento globale|hera)\b/i]
+];
+const editorialArticles = JSON.parse(readFileSync("data/articles.json", "utf8")).filter(a => /^\/articoli\/[a-z0-9-]+\/$/.test(a.url) && existsSync(join(a.url.slice(1),"index.html")));
+const textOf = item => [item.title,item.description,item.subtitle,item.seoDescription].filter(Boolean).join(" ");
+const themesOf = item => taxonomy.filter(t => t[2].test(textOf(item)));
+const episodeTopics = episode => [...new Set([...(editorialTopics.get(episode.id)||[]), ...themesOf(episode).map(t=>t[1])])].slice(0,8);
+const episodeItem = e => ({...e,url:"/puntate/"+e.slug+"/"});
+const score = (a,b) => themesOf(a).filter(t=>themesOf(b).some(u=>u[0]===t[0])).length;
+const relatedToEpisode = episode => {
+  const curated = (editorialRelated.get(episode.id)||[]).filter(item=>existsSync(join(item.url.slice(1),"index.html")));
+  const ranked = [...editorialArticles,...episodes.filter(e=>e.id!==episode.id).map(episodeItem)].map(item=>({item,score:score(episode,item)})).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score||a.item.url.localeCompare(b.item.url)).map(x=>x.item);
+  return [...new Map([...curated,...ranked].map(x=>[x.url,x])).values()].slice(0,5);
 };
-const relatedToEpisode = (episode) => (editorialRelated.get(episode.id) || [])
-  .filter((item) => existsSync(join(item.url.slice(1), "index.html")));
-const topicBlock = (topics, related) => !topics.length ? "" : `
+const topicBlock = (topics, related) => !topics.length && !related.length ? "" : `
 <section class="episode-topics" aria-label="Argomenti trattati">
   <h2>Argomenti trattati</h2>
   <ul class="topic-list">${topics.map((topic) => `<li>${escapeHtml(topic)}</li>`).join("")}</ul>
@@ -236,7 +253,11 @@ ${topicBlock(topics, related)}
   if (!existsSync(file)) writeFileSync(file, html);
   else {
     const previous = readFileSync(file, "utf8");
-    const updated = previous.replace(/<p class="lead">[\s\S]*?<\/p>/, () => '<p class="lead">' + escapeHtml(fullDescription) + '</p>');
+    let updated = previous.replace(/<p class="lead">[\s\S]*?<\/p>/, () => '<p class="lead">' + escapeHtml(fullDescription) + '</p>');
+    updated = updated.replace(/<section class="episode-topics"[\s\S]*?<\/section>\s*/g, "");
+    updated = updated.replace('<div class="player">', () => topicBlock(topics, related) + '\n<div class="player">');
+    // Keep the update byte-stable, including whitespace.
+    updated = updated.replace(/\n+(?=<section class="episode-topics"|<div class="player">)/g, "\n");
     if (updated !== previous) writeFileSync(file, updated);
   }
   // Preserve historical title-only URLs without duplicating indexable episode pages.
