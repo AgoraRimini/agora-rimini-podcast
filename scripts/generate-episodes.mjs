@@ -152,8 +152,6 @@ const editorialRelated = new Map(Object.entries({
   "72874416": [{ title: "La Distopia Europea", url: "/articoli/la-distopia-europea/" }]
 }));
 const episodeTopics = (episode, index) => {
-  // Published editorial topic mapping; only the ten newest entries get topic blocks.
-  if (index >= 10) return [];
   return (editorialTopics.get(episode.id) || []).slice(0, 5);
 };
 const relatedToEpisode = (episode) => (editorialRelated.get(episode.id) || [])
@@ -211,6 +209,7 @@ for (const [index, episode] of episodes.entries()) {
   const related = relatedToEpisode(episode);
   const canonical = SITE_URL + "/puntate/" + slug + "/";
   const description = shortDescription(episode);
+  const fullDescription = episode.description || description;
   const published = isoDate(episode.pubDate);
   const ld = {
     "@context": "https://schema.org", "@type": "PodcastEpisode", name: episode.title,
@@ -226,7 +225,7 @@ for (const [index, episode] of episodes.entries()) {
   }) + `<body><header class="top"><a href="/"><img src="/assets/logo.jpg" alt="Agorà Rimini Podcast"></a><span>I Tre Folli Idealisti</span></header>
 <main class="wrap"><p class="kicker">${category(episode)}</p><h1>${escapeHtml(episode.title)}</h1>
 <div class="meta"><span>${escapeHtml(humanDate(episode.pubDate))}</span>${episode.duration ? `<span>Durata: ${escapeHtml(episode.duration)}</span>` : ""}</div>
-${description ? `<p class="lead">${escapeHtml(description)}</p>` : ""}
+${fullDescription ? `<p class="lead">${escapeHtml(fullDescription)}</p>` : ""}
 ${topicBlock(topics, related)}
 <div class="player"><iframe title="${escapeHtml(episode.title)}" src="https://widget.spreaker.com/player?episode_id=${episode.id}&theme=light&autoplay=false&playlist=false" allow="autoplay" loading="lazy"></iframe></div>
 <div class="actions"><a class="button" href="${escapeHtml(episode.link)}" target="_blank" rel="noopener noreferrer">Ascolta su Spreaker ↗</a><a class="button alt" href="/puntate/">Tutte le puntate</a></div></main>
