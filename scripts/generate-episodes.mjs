@@ -58,9 +58,13 @@ const durationIso = (value) => {
   return "PT" + Math.max(0, seconds) + "S";
 };
 
-const response = await fetch(FEED_URL, { headers: { "user-agent": "AgoraRiminiPodcastSite/1.0" } });
-if (!response.ok) throw new Error("Feed Spreaker non disponibile: HTTP " + response.status);
-const xml = await response.text();
+const archiveOnly = process.argv.includes("--archive-only");
+let xml = "";
+if (!archiveOnly) {
+  const response = await fetch(FEED_URL, { headers: { "user-agent": "AgoraRiminiPodcastSite/1.0" } });
+  if (!response.ok) throw new Error("Feed Spreaker non disponibile: HTTP " + response.status);
+  xml = await response.text();
+}
 const rawItems = [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].map((m) => m[1]);
 
 const allEpisodes = rawItems.map((item) => {
@@ -79,7 +83,7 @@ const allEpisodes = rawItems.map((item) => {
   };
 }).filter((episode) => episode.id && episode.title);
 
-if (!allEpisodes.length) throw new Error("Il feed non contiene puntate utilizzabili.");
+if (!archiveOnly && !allEpisodes.length) throw new Error("Il feed non contiene puntate utilizzabili.");
 const archive = new Map();
 // Recover previously published pages before importing the feed. Never remove them.
 if (existsSync(OUTPUT_DIR)) {
@@ -114,6 +118,7 @@ for (const episode of allEpisodes) {
     ...episode, slug: existing?.slug || slugify(episode.title) + "-" + episode.id
   });
 }
+if (!archive.size) throw new Error('Archivio vuoto');
 const episodes = [...archive.values()].sort((a, b) => (new Date(b.pubDate) - new Date(a.pubDate)) || Number(b.id) - Number(a.id));
 
 const category = (episode) => specials.has(episode.id) ? "Puntata speciale" : interviews.has(episode.id) ? "Intervista" : "Puntata";
@@ -151,20 +156,39 @@ const editorialRelated = new Map(Object.entries({
   "75265070": [{ title: "Ultrastupidità", url: "/articoli/ultra-stupidita/" }],
   "72874416": [{ title: "La Distopia Europea", url: "/articoli/la-distopia-europea/" }]
 }));
-const episodeTopics = (episode, index) => {
-  // Published editorial topic mapping; only the ten newest entries get topic blocks.
-  if (index >= 10) return [];
-  return (editorialTopics.get(episode.id) || []).slice(0, 5);
+// Conservative topic matching against actual editorial text; no fabricated summaries.
+const taxonomy = [
+  ["politica-societa","Politica e società",/\b(politic\w*|govern\w*|democraz\w*|elezion\w*|societ[aà]|parlamento|referendum)\b/i],
+  ["satira","Satira e politicamente corretto",/\b(satir\w*|politicamente corretto|ironi\w*|misoginistan)\b/i],
+  ["informazione-propaganda","Informazione e propaganda",/\b(propaganda|giornalis\w*|informazione|mainstream|censura|sensazionalismo)\b/i],
+  ["liberta-espressione","Libertà di espressione",/\b(libert[àa] di (espressione|opinione|critica)|censura|dissenso)\b/i],
+  ["attualita-internazionale","Attualità internazionale",/\b(geopolitic\w*|guerra|ucraina|israele|palestina|europa|nato|francia|regno unito)\b/i],
+  ["scienza-tecnologia","Scienza e tecnologia",/\b(scienz\w*|tecnolog\w*|intelligenza artificiale|chatgpt|digital id|biolab\w*)\b/i],
+  ["economia","Economia",/\b(economi\w*|inflazione|tasse|mercat\w*|finanz\w*|salari\w*)\b/i],
+  ["ambiente","Ambiente e clima",/\b(clima\w*|ambient\w*|rifiuti|green deal|riscaldamento globale|hera)\b/i]
+];
+const editorialArticles = JSON.parse(readFileSync("data/articles.json", "utf8")).filter(a => /^\/articoli\/[a-z0-9-]+\/$/.test(a.url) && existsSync(join(a.url.slice(1),"index.html")));
+const textOf = item => [item.title,item.description,item.subtitle,item.seoDescription].filter(Boolean).join(" ");
+const themesOf = item => taxonomy.filter(t => t[2].test(textOf(item)));
+const episodeTopics = episode => [...new Set([...(editorialTopics.get(episode.id)||[]), ...themesOf(episode).map(t=>t[1])])].slice(0,8);
+const episodeItem = e => ({...e,url:"/puntate/"+e.slug+"/"});
+const score = (a,b) => themesOf(a).filter(t=>themesOf(b).some(u=>u[0]===t[0])).length;
+const relatedToEpisode = episode => {
+  const curated = (editorialRelated.get(episode.id)||[]).filter(item=>existsSync(join(item.url.slice(1),"index.html")));
+  const ranked = [...editorialArticles,...episodes.filter(e=>e.id!==episode.id).map(episodeItem)].map(item=>({item,score:score(episode,item)})).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score||a.item.url.localeCompare(b.item.url)).map(x=>x.item);
+  return [...new Map([...curated,...ranked].map(x=>[x.url,x])).values()].slice(0,5);
 };
-const relatedToEpisode = (episode) => (editorialRelated.get(episode.id) || [])
-  .filter((item) => existsSync(join(item.url.slice(1), "index.html")));
-const topicBlock = (topics, related) => !topics.length ? "" : `
+const topicBlock = (topics, related) => !topics.length && !related.length ? "" : `
 <section class="episode-topics" aria-label="Argomenti trattati">
   <h2>Argomenti trattati</h2>
   <ul class="topic-list">${topics.map((topic) => `<li>${escapeHtml(topic)}</li>`).join("")}</ul>
   ${related.length ? `<p class="related-reading">Approfondisci: ${related.map((item) => `<a href="${item.url}">${escapeHtml(item.title)}</a>`).join(" · ")}</p>` : ""}
 </section>`;
-const shortDescription = (episode) => (episode.description || "Ascolta questa puntata di Agorà Rimini Podcast.").slice(0, 260);
+const shortDescription = (episode) => {
+  let full = episode.description || episode.title || "Ascolta Agorà Rimini Podcast.";
+  if(episode.title && full.startsWith(episode.title) && full.length>episode.title.length+40)full=full.slice(episode.title.length).trim();
+  return full.length <= 160 ? full : full.slice(0,157).replace(/\s+\S*$/, "") + "…";
+};
 const json = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 const sharedStyle = `
@@ -211,6 +235,24 @@ for (const [index, episode] of episodes.entries()) {
   const related = relatedToEpisode(episode);
   const canonical = SITE_URL + "/puntate/" + slug + "/";
   const description = shortDescription(episode);
+  const fullDescription = episode.description || description;
+  const seoTitles = {
+    "76304369":"Elezioni midterm USA e caso Ueno Bank in Bolivia",
+    "76112509":"Green Deal, crisi automotive europea e Commissione Covid",
+    "75974214":"Proteste al Sud e a Milano: il racconto dei media",
+    "75793653":"Hera, raccolta differenziata e proteste in Francia",
+    "75552602":"DDL antisemitismo e libertà di critica: il dibattito",
+    "75265070":"Cambiamento climatico, estrema destra e patriottismo",
+    "73164640":"Fatti di Bologna e ipocrisia politica",
+    "72874416":"Cambiamento climatico e libertà di dissenso",
+    "72729986":"Informazione sul clima e critica ai media",
+    "72637953":"Grooming gangs nel Regno Unito e ruolo dei media",
+    "72525096":"Caso Henry Nowak, cronaca e indignazione pubblica",
+    "72034786":"Rifugi climatici a Rimini e El Niño",
+    "71947148":"Digital ID, Chat Control e controllo digitale in Europa",
+    "71747938":"Digital ID europeo e libertà individuale"
+  };
+  const seoTitle = seoTitles[episode.id] || episode.title.replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,"").trim() || episode.title;
   const published = isoDate(episode.pubDate);
   const ld = {
     "@context": "https://schema.org", "@type": "PodcastEpisode", name: episode.title,
@@ -226,15 +268,33 @@ for (const [index, episode] of episodes.entries()) {
   }) + `<body><header class="top"><a href="/"><img src="/assets/logo.jpg" alt="Agorà Rimini Podcast"></a><span>I Tre Folli Idealisti</span></header>
 <main class="wrap"><p class="kicker">${category(episode)}</p><h1>${escapeHtml(episode.title)}</h1>
 <div class="meta"><span>${escapeHtml(humanDate(episode.pubDate))}</span>${episode.duration ? `<span>Durata: ${escapeHtml(episode.duration)}</span>` : ""}</div>
-${description ? `<p class="lead">${escapeHtml(description)}</p>` : ""}
+${fullDescription ? `<p class="lead">${escapeHtml(fullDescription)}</p>` : ""}
 ${topicBlock(topics, related)}
 <div class="player"><iframe title="${escapeHtml(episode.title)}" src="https://widget.spreaker.com/player?episode_id=${episode.id}&theme=light&autoplay=false&playlist=false" allow="autoplay" loading="lazy"></iframe></div>
 <div class="actions"><a class="button" href="${escapeHtml(episode.link)}" target="_blank" rel="noopener noreferrer">Ascolta su Spreaker ↗</a><a class="button alt" href="/puntate/">Tutte le puntate</a></div></main>
 <footer>© Agorà Rimini Podcast · Rimini, Italia</footer></body></html>`;
   const file = join(OUTPUT_DIR, slug, "index.html");
   mkdirSync(dirname(file), { recursive: true });
-  // Existing episode content is preserved byte for byte.
-  if (!existsSync(file)) writeFileSync(file, html);
+  // Targeted update: keep historic custom markup, canonical URLs and players.
+  {
+    const previous = existsSync(file) ? readFileSync(file, "utf8") : html;
+    let updated = previous.replace(/<p class="lead">[\s\S]*?<\/p>/, () => '<p class="lead">' + escapeHtml(fullDescription) + '</p>');
+    updated = updated.replace(/\s*<section class="episode-topics"[\s\S]*?<\/section>\s*/g, "\n");
+    updated = updated.replace(/\s*<div class="player">/, () => '\n' + topicBlock(topics, related).trim() + (topicBlock(topics, related) ? '\n' : '') + '<div class="player">');
+    updated = updated.replace(/(<meta name="description" content=")[^"]*"/, (_, prefix) => prefix + escapeHtml(description) + '"');
+    updated = updated.replace(/<title>[\s\S]*?<\/title>/,()=>'<title>'+escapeHtml(seoTitle+" | Agorà Rimini Podcast")+'</title>');
+    const links = themesOf(episode).filter(t=>episodes.filter(e=>t[2].test(textOf(e))).length>=3).map(t=>'<a href="/temi/'+t[0]+'/">'+escapeHtml(t[1])+'</a>').join(" · ");
+    updated = updated.replace(/<!-- agora-themes-start -->[\s\S]*?<!-- agora-themes-end -->/g,"");
+    if(links)updated=updated.replace('</main>',()=> '<!-- agora-themes-start --><p class="related-reading">Esplora i temi: '+links+'</p><!-- agora-themes-end --></main>');
+    // Optional real transcript, never generate substitute text or index empty sections.
+    const transcriptFile = join("data","transcripts",episode.id+".txt");
+    updated=updated.replace(/<!-- agora-transcript-start -->[\s\S]*?<!-- agora-transcript-end -->/g,"");
+    if(existsSync(transcriptFile)){
+      const transcript=readFileSync(transcriptFile,"utf8").trim();
+      if(transcript)updated=updated.replace("</main>",()=> '<!-- agora-transcript-start --><details><summary>Trascrizione della puntata</summary><div>'+transcript.split(/\n\s*\n/).map(p=>'<p>'+escapeHtml(p)+'</p>').join("")+'</div></details><!-- agora-transcript-end --></main>');
+    }
+    if (!existsSync(file) || updated !== previous) writeFileSync(file, updated);
+  }
   // Preserve historical title-only URLs without duplicating indexable episode pages.
   const alias = legacySlug(episode);
   if (alias && alias !== slug && aliasCounts.get(alias) === 1) {
@@ -245,6 +305,46 @@ ${topicBlock(topics, related)}
 
 }
 
+// Static topic hubs, published only where multiple relevant contents exist.
+const allContent = [...episodes.map(episodeItem), ...editorialArticles];
+const hubs = taxonomy.map(([slug,label,pattern])=>({slug,label,items:allContent.filter(item=>pattern.test(textOf(item)))})).filter(h=>h.items.length>=3);
+const hubLinks = hubs.map(h=>'<li><a href="/temi/'+h.slug+'/">'+escapeHtml(h.label)+'</a></li>').join("");
+const hubNav = '<nav aria-label="Temi del podcast"><h2>Esplora per argomento</h2><ul>'+hubLinks+'</ul></nav>';
+const hubPage = (title,description,url,body,items) => head({title:title+" | Agorà Rimini Podcast",description,canonical:SITE_URL+url,type:"website",ld:{"@context":"https://schema.org","@type":"CollectionPage",name:title,url:SITE_URL+url,mainEntity:{"@type":"ItemList",itemListElement:items.map((item,i)=>({"@type":"ListItem",position:i+1,name:item.title,url:SITE_URL+item.url}))}}})+'<body><header class="top"><a href="/">Agorà Rimini Podcast</a><a href="/puntate/">Tutte le puntate</a></header><main class="wrap"><h1>'+escapeHtml(title)+'</h1><p class="lead">'+escapeHtml(description)+'</p>'+body+'</main></body></html>';
+const hubUrls = [];
+if(hubs.length){
+  mkdirSync("temi",{recursive:true});
+  writeFileSync("temi/index.html",hubPage("Temi del podcast","Esplora puntate e articoli di Agorà Rimini Podcast per argomento.","/temi/",hubNav,hubs.map(h=>({title:h.label,url:"/temi/"+h.slug+"/"}))));
+  hubUrls.push({loc:SITE_URL+"/temi/"});
+  for(const h of hubs){
+    const url="/temi/"+h.slug+"/";
+    const body='<div class="grid">'+h.items.map(item=>'<a class="card" href="'+escapeHtml(item.url)+'"><small>'+(item.id?"Puntata":"Articolo")+'</small><h2>'+escapeHtml(item.title)+'</h2><p>'+escapeHtml(shortDescription({...item,description:item.description||item.seoDescription||item.subtitle}))+'</p></a>').join("")+'</div>'+hubNav;
+    mkdirSync(join("temi",h.slug),{recursive:true});
+    writeFileSync(join("temi",h.slug,"index.html"),hubPage(h.label,"Puntate e articoli di Agorà Rimini Podcast su "+h.label.toLowerCase()+".",url,body,h.items));
+    hubUrls.push({loc:SITE_URL+url});
+  }
+}
+// Static reciprocal links and article metadata: never replace editorial body.
+for(const article of editorialArticles){
+  const file=join(article.url.slice(1),"index.html");
+  const original=readFileSync(file,"utf8");
+  let updated=original.replace(/<!-- agora-seo-start -->[\s\S]*?<!-- agora-seo-end -->/g,"");
+  const related=episodes.map(e=>({item:episodeItem(e),score:score(article,e)+(editorialRelated.get(e.id)||[]).some(a=>a.url===article.url)*10})).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score||a.item.url.localeCompare(b.item.url)).slice(0,4);
+  const links=related.map(x=>'<li><a href="'+escapeHtml(x.item.url)+'">'+escapeHtml(x.item.title)+'</a></li>').join("");
+  const themeLinks=hubs.filter(h=>h.items.some(i=>i.url===article.url)).map(h=>'<li><a href="/temi/'+h.slug+'/">'+escapeHtml(h.label)+'</a></li>').join("");
+  if(links||themeLinks){
+    const block='<!-- agora-seo-start --><section aria-label="Contenuti correlati"><h2>Approfondisci su Agorà</h2><ul>'+links+themeLinks+'</ul></section><!-- agora-seo-end -->';
+    updated=updated.replace(/<\/article>/,()=>block+'</article>');
+  }
+  // Article structured data uses only the existing editorial metadata.
+  updated=updated.replace(/<!-- agora-article-schema-start -->[\s\S]*?<!-- agora-article-schema-end -->/g,"");
+  if(!/"@type"\s*:\s*"(?:Article|BlogPosting|NewsArticle)"/.test(updated)){
+    const ld={"@context":"https://schema.org","@type":"Article",headline:article.title,description:article.seoDescription||article.subtitle,author:article.author?{"@type":"Person",name:article.author}:undefined,datePublished:/^\d{4}-\d{2}-\d{2}$/.test(article.dateISO||"")?article.dateISO:undefined,mainEntityOfPage:SITE_URL+article.url,image:article.image?new URL(article.image,SITE_URL).href:undefined,publisher:{"@type":"Organization",name:"Agorà Rimini Podcast",url:SITE_URL}};
+    updated=updated.replace("</head>",()=> '<!-- agora-article-schema-start --><script type="application/ld+json">'+json(ld)+'</script><!-- agora-article-schema-end --></head>');
+  }
+  if(article.seoDescription)updated=updated.replace(/(<meta name="description" content=")[^"]*"/,(_,prefix)=>prefix+escapeHtml(article.seoDescription)+'"');
+  if(updated!==original)writeFileSync(file,updated);
+}
 const cards = episodes.map((episode) => `<a class="card" href="/puntate/${pageSlug(episode)}/"><small>${category(episode)} · ${escapeHtml(humanDate(episode.pubDate))}</small><h2>${escapeHtml(episode.title)}</h2><p>${escapeHtml(shortDescription(episode).slice(0, 150))}</p></a>`).join("");
 const listCanonical = SITE_URL + "/puntate/";
 const listLd = {
@@ -261,7 +361,7 @@ const listHtml = head({
   description: "Ascolta tutte le puntate, gli speciali e le interviste di Agorà Rimini Podcast.",
   canonical: listCanonical, type: "website", ld: listLd
 }) + `<body><header class="top"><a href="/"><img src="/assets/logo.jpg" alt="Agorà Rimini Podcast"></a><span>I Tre Folli Idealisti</span></header>
-<main class="wrap"><p class="kicker">Archivio audio</p><h1>Tutte le puntate</h1><p class="lead">Tutte le uscite, le puntate speciali e le nostre interviste. L’archivio si aggiorna automaticamente dal feed ufficiale.</p><div class="grid">${cards}</div></main>
+<main class="wrap"><p class="kicker">Archivio audio</p><h1>Tutte le puntate</h1><p class="lead">Tutte le uscite, le puntate speciali e le nostre interviste. L’archivio si aggiorna automaticamente dal feed ufficiale.</p>${hubNav}<div class="grid">${cards}</div></main>
 <footer>© Agorà Rimini Podcast · Rimini, Italia</footer></body></html>`;
 writeFileSync(join(OUTPUT_DIR, "index.html"), listHtml);
 await import("./build-content-catalog.mjs");
@@ -281,6 +381,7 @@ const urls = [
   { loc: SITE_URL + "/", priority: "1.0", changefreq: "weekly" },
   { loc: listCanonical, priority: "0.9", changefreq: "weekly" },
   ...articleUrls,
+  ...hubUrls.map(h=>({...h,priority:"0.6",changefreq:"weekly"})),
   ...episodes.map((episode) => ({
     loc: SITE_URL + "/puntate/" + pageSlug(episode) + "/",
     lastmod: isoDate(episode.pubDate).slice(0, 10), priority: "0.7", changefreq: "monthly"

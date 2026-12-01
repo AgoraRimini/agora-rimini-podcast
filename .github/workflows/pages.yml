@@ -80,8 +80,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verifica archivio puntate e SEO
-        run: node scripts/validate-episodes.mjs
+      - name: Genera SEO da archivio locale e verifica
+        run: |
+          node scripts/generate-episodes.mjs --archive-only
+          node scripts/validate-episodes.mjs
       - name: Configura GitHub Pages
         uses: actions/configure-pages@v5
         with:

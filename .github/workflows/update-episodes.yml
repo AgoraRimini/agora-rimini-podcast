@@ -68,7 +68,7 @@ jobs:
       - name: Pubblica gli aggiornamenti
         id: commit
         run: |
-          git add -- puntate sitemap.xml data/episodes.json data/content-catalog.json
+          git add -- puntate articoli temi sitemap.xml data/episodes.json data/content-catalog.json
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Nessun aggiornamento."

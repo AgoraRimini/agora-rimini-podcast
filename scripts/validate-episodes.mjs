@@ -31,6 +31,13 @@ for (const article of articles) {
     assert.ok(urls.includes('https://agorariminipodcast.it' + article.url), 'Articolo assente nella sitemap');
   }
 }
+for (const url of urls.filter(u=>u.includes('/temi/'))) {
+  const pathname=new URL(url).pathname;
+  const html=readFileSync('.'+pathname+'index.html','utf8');
+  assert.ok(html.includes('<link rel="canonical" href="'+url+'">'),'Canonical tema errato');
+  for(const match of html.matchAll(/href="(\/(?:puntate|articoli|temi)\/[^"]*)"/g))
+    assert.ok(existsSync('.'+match[1]+'index.html'),'Link interno mancante: '+match[1]);
+}
 // In CI, ensure every tracked historical permalink still exists, including aliases.
 if (existsSync('.git')) {
   const tracked = execFileSync('git', ['ls-tree', '-r', '--name-only', 'HEAD', '--', 'puntate'], { encoding: 'utf8' });
