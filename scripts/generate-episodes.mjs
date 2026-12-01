@@ -179,7 +179,10 @@ const topicBlock = (topics, related) => !topics.length && !related.length ? "" :
   <ul class="topic-list">${topics.map((topic) => `<li>${escapeHtml(topic)}</li>`).join("")}</ul>
   ${related.length ? `<p class="related-reading">Approfondisci: ${related.map((item) => `<a href="${item.url}">${escapeHtml(item.title)}</a>`).join(" · ")}</p>` : ""}
 </section>`;
-const shortDescription = (episode) => (episode.description || "Ascolta questa puntata di Agorà Rimini Podcast.").slice(0, 260);
+const shortDescription = (episode) => {
+  const full = episode.description || episode.title || "Ascolta Agorà Rimini Podcast.";
+  return full.length <= 160 ? full : full.slice(0,157).replace(/\s+\S*$/, "") + "…";
+};
 const json = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
 
 const sharedStyle = `
@@ -258,7 +261,8 @@ ${topicBlock(topics, related)}
     updated = updated.replace('<div class="player">', () => topicBlock(topics, related) + '\n<div class="player">');
     // Keep the update byte-stable, including whitespace.
     updated = updated.replace(/\n+(?=<section class="episode-topics"|<div class="player">)/g, "\n");
-    if (updated !== previous) writeFileSync(file, updated);
+    updated = updated.replace(/(<meta name="description" content=")[^"]*"/, (_, prefix) => prefix + escapeHtml(description) + '"');
+    if (!existsSync(file) || updated !== previous) writeFileSync(file, updated);
   }
   // Preserve historical title-only URLs without duplicating indexable episode pages.
   const alias = legacySlug(episode);
@@ -270,6 +274,25 @@ ${topicBlock(topics, related)}
 
 }
 
+// Static topic hubs, published only where multiple relevant contents exist.
+const allContent = [...episodes.map(episodeItem), ...editorialArticles];
+const hubs = taxonomy.map(([slug,label,pattern])=>({slug,label,items:allContent.filter(item=>pattern.test(textOf(item)))})).filter(h=>h.items.length>=3);
+const hubLinks = hubs.map(h=>'<li><a href="/temi/'+h.slug+'/">'+escapeHtml(h.label)+'</a></li>').join("");
+const hubNav = '<nav aria-label="Temi del podcast"><h2>Esplora per argomento</h2><ul>'+hubLinks+'</ul></nav>';
+const hubPage = (title,description,url,body,items) => head({title:title+" | Agorà Rimini Podcast",description,canonical:SITE_URL+url,type:"website",ld:{"@context":"https://schema.org","@type":"CollectionPage",name:title,url:SITE_URL+url,mainEntity:{"@type":"ItemList",itemListElement:items.map((item,i)=>({"@type":"ListItem",position:i+1,name:item.title,url:SITE_URL+item.url}))}}})+'<body><header class="top"><a href="/">Agorà Rimini Podcast</a><a href="/puntate/">Tutte le puntate</a></header><main class="wrap"><h1>'+escapeHtml(title)+'</h1><p class="lead">'+escapeHtml(description)+'</p>'+body+'</main></body></html>';
+const hubUrls = [];
+if(hubs.length){
+  mkdirSync("temi",{recursive:true});
+  writeFileSync("temi/index.html",hubPage("Temi del podcast","Esplora puntate e articoli di Agorà Rimini Podcast per argomento.","/temi/",hubNav,hubs.map(h=>({title:h.label,url:"/temi/"+h.slug+"/"}))));
+  hubUrls.push({loc:SITE_URL+"/temi/"});
+  for(const h of hubs){
+    const url="/temi/"+h.slug+"/";
+    const body='<div class="grid">'+h.items.map(item=>'<a class="card" href="'+escapeHtml(item.url)+'"><small>'+(item.id?"Puntata":"Articolo")+'</small><h2>'+escapeHtml(item.title)+'</h2><p>'+escapeHtml(shortDescription({...item,description:item.description||item.seoDescription||item.subtitle}))+'</p></a>').join("")+'</div>'+hubNav;
+    mkdirSync(join("temi",h.slug),{recursive:true});
+    writeFileSync(join("temi",h.slug,"index.html"),hubPage(h.label,"Puntate e articoli di Agorà Rimini Podcast su "+h.label.toLowerCase()+".",url,body,h.items));
+    hubUrls.push({loc:SITE_URL+url});
+  }
+}
 const cards = episodes.map((episode) => `<a class="card" href="/puntate/${pageSlug(episode)}/"><small>${category(episode)} · ${escapeHtml(humanDate(episode.pubDate))}</small><h2>${escapeHtml(episode.title)}</h2><p>${escapeHtml(shortDescription(episode).slice(0, 150))}</p></a>`).join("");
 const listCanonical = SITE_URL + "/puntate/";
 const listLd = {
@@ -286,7 +309,7 @@ const listHtml = head({
   description: "Ascolta tutte le puntate, gli speciali e le interviste di Agorà Rimini Podcast.",
   canonical: listCanonical, type: "website", ld: listLd
 }) + `<body><header class="top"><a href="/"><img src="/assets/logo.jpg" alt="Agorà Rimini Podcast"></a><span>I Tre Folli Idealisti</span></header>
-<main class="wrap"><p class="kicker">Archivio audio</p><h1>Tutte le puntate</h1><p class="lead">Tutte le uscite, le puntate speciali e le nostre interviste. L’archivio si aggiorna automaticamente dal feed ufficiale.</p><div class="grid">${cards}</div></main>
+<main class="wrap"><p class="kicker">Archivio audio</p><h1>Tutte le puntate</h1><p class="lead">Tutte le uscite, le puntate speciali e le nostre interviste. L’archivio si aggiorna automaticamente dal feed ufficiale.</p>${hubNav}<div class="grid">${cards}</div></main>
 <footer>© Agorà Rimini Podcast · Rimini, Italia</footer></body></html>`;
 writeFileSync(join(OUTPUT_DIR, "index.html"), listHtml);
 await import("./build-content-catalog.mjs");
@@ -306,6 +329,7 @@ const urls = [
   { loc: SITE_URL + "/", priority: "1.0", changefreq: "weekly" },
   { loc: listCanonical, priority: "0.9", changefreq: "weekly" },
   ...articleUrls,
+  ...hubUrls.map(h=>({...h,priority:"0.6",changefreq:"weekly"})),
   ...episodes.map((episode) => ({
     loc: SITE_URL + "/puntate/" + pageSlug(episode) + "/",
     lastmod: isoDate(episode.pubDate).slice(0, 10), priority: "0.7", changefreq: "monthly"
