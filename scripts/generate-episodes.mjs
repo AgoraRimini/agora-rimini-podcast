@@ -232,8 +232,13 @@ ${topicBlock(topics, related)}
 <footer>© Agorà Rimini Podcast · Rimini, Italia</footer></body></html>`;
   const file = join(OUTPUT_DIR, slug, "index.html");
   mkdirSync(dirname(file), { recursive: true });
-  // Existing episode content is preserved byte for byte.
+  // Update only the generated description on historical pages, preserving custom markup and URLs.
   if (!existsSync(file)) writeFileSync(file, html);
+  else {
+    const previous = readFileSync(file, "utf8");
+    const updated = previous.replace(/<p class="lead">[\s\S]*?<\/p>/, () => '<p class="lead">' + escapeHtml(fullDescription) + '</p>');
+    if (updated !== previous) writeFileSync(file, updated);
+  }
   // Preserve historical title-only URLs without duplicating indexable episode pages.
   const alias = legacySlug(episode);
   if (alias && alias !== slug && aliasCounts.get(alias) === 1) {
