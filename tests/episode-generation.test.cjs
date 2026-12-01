@@ -39,14 +39,25 @@ test('RSS: nuova puntata, idempotenza, feed ridotto, permalink e contenuti prese
     const added = after.find(e => e.id === '999999999');
     assert.equal(added.title, 'Test aggiornamento & permalink');
     assert.equal(added.description, 'Descrizione originale di prova.');
-    for (const [file, digest] of Object.entries(before)) assert.equal(hash(path.join(temp, file)), digest, 'Contenuto modificato: ' + file);
+    for (const [file, digest] of Object.entries(before)) {
+      assert.ok(fs.existsSync(path.join(temp,file)), 'Permalink rimosso: '+file);
+      if (file.startsWith('puntate'+path.sep) && !/-\d+[\\/]index\.html$/.test(file))
+        assert.equal(hash(path.join(temp,file)),digest,'Alias storico modificato: '+file);
+    }
+    for (const entry of old) {
+      const html=fs.readFileSync(path.join(temp,'puntate',entry.slug,'index.html'),'utf8');
+      assert.ok(html.includes('https://agorariminipodcast.it/puntate/'+entry.slug+'/'));
+      assert.ok(html.includes('episode_id='+entry.id));
+    }
+    assert.ok(fs.existsSync(path.join(temp,'temi','index.html')));
+    assert.ok(fs.readFileSync(path.join(temp,'sitemap.xml'),'utf8').includes('https://agorariminipodcast.it/temi/'));
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(temp, 'data/content-catalog.json'))).items.filter(e => e.type === 'song'), songs);
-    const generated = snapshot(temp, ['puntate', 'data', 'sitemap.xml']);
+    const generated = snapshot(temp, ['puntate', 'articoli', 'temi', 'data', 'sitemap.xml']);
     assert.equal(run('<rss><channel>' + item + '</channel></rss>').status, 0);
-    assert.deepEqual(snapshot(temp, ['puntate', 'data', 'sitemap.xml']), generated, 'Feed identico deve produrre zero modifiche');
+    assert.deepEqual(snapshot(temp, ['puntate', 'articoli', 'temi', 'data', 'sitemap.xml']), generated, 'Feed identico deve produrre zero modifiche');
     // A short RSS never removes archive entries; an unusable RSS fails before writing.
     assert.equal(run('<rss><channel></channel></rss>').status, 1);
-    assert.deepEqual(snapshot(temp, ['puntate', 'data', 'sitemap.xml']), generated);
+    assert.deepEqual(snapshot(temp, ['puntate', 'articoli', 'temi', 'data', 'sitemap.xml']), generated);
     const validation = spawnSync(process.execPath, ['scripts/validate-episodes.mjs'], { cwd: temp, encoding: 'utf8' });
     assert.equal(validation.status, 0, validation.stderr);
   } finally {
