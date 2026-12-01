@@ -1,0 +1,25 @@
+name: SEO regression
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'tests/**'
+      - '.github/workflows/**'
+      - 'data/**'
+      - 'articoli/**'
+      - 'puntate/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check scripts/generate-episodes.mjs
+      - run: node --test tests/episode-generation.test.cjs
+      - run: node scripts/generate-episodes.mjs --archive-only
+      - run: node scripts/validate-episodes.mjs
