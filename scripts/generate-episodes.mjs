@@ -185,7 +185,8 @@ const topicBlock = (topics, related) => !topics.length && !related.length ? "" :
   ${related.length ? `<p class="related-reading">Approfondisci: ${related.map((item) => `<a href="${item.url}">${escapeHtml(item.title)}</a>`).join(" · ")}</p>` : ""}
 </section>`;
 const shortDescription = (episode) => {
-  const full = episode.description || episode.title || "Ascolta Agorà Rimini Podcast.";
+  let full = episode.description || episode.title || "Ascolta Agorà Rimini Podcast.";
+  if(episode.title && full.startsWith(episode.title) && full.length>episode.title.length+40)full=full.slice(episode.title.length).trim();
   return full.length <= 160 ? full : full.slice(0,157).replace(/\s+\S*$/, "") + "…";
 };
 const json = (value) => JSON.stringify(value).replace(/</g, "\\u003c");
@@ -285,6 +286,13 @@ ${topicBlock(topics, related)}
     const links = themesOf(episode).filter(t=>episodes.filter(e=>t[2].test(textOf(e))).length>=3).map(t=>'<a href="/temi/'+t[0]+'/">'+escapeHtml(t[1])+'</a>').join(" · ");
     updated = updated.replace(/<!-- agora-themes-start -->[\s\S]*?<!-- agora-themes-end -->/g,"");
     if(links)updated=updated.replace('</main>',()=> '<!-- agora-themes-start --><p class="related-reading">Esplora i temi: '+links+'</p><!-- agora-themes-end --></main>');
+    // Optional real transcript, never generate substitute text or index empty sections.
+    const transcriptFile = join("data","transcripts",episode.id+".txt");
+    updated=updated.replace(/<!-- agora-transcript-start -->[\s\S]*?<!-- agora-transcript-end -->/g,"");
+    if(existsSync(transcriptFile)){
+      const transcript=readFileSync(transcriptFile,"utf8").trim();
+      if(transcript)updated=updated.replace("</main>",()=> '<!-- agora-transcript-start --><details><summary>Trascrizione della puntata</summary><div>'+transcript.split(/\n\s*\n/).map(p=>'<p>'+escapeHtml(p)+'</p>').join("")+'</div></details><!-- agora-transcript-end --></main>');
+    }
     if (!existsSync(file) || updated !== previous) writeFileSync(file, updated);
   }
   // Preserve historical title-only URLs without duplicating indexable episode pages.
@@ -327,6 +335,12 @@ for(const article of editorialArticles){
   if(links||themeLinks){
     const block='<!-- agora-seo-start --><section aria-label="Contenuti correlati"><h2>Approfondisci su Agorà</h2><ul>'+links+themeLinks+'</ul></section><!-- agora-seo-end -->';
     updated=updated.replace(/<\/article>/,()=>block+'</article>');
+  }
+  // Article structured data uses only the existing editorial metadata.
+  updated=updated.replace(/<!-- agora-article-schema-start -->[\s\S]*?<!-- agora-article-schema-end -->/g,"");
+  if(!/"@type"\s*:\s*"(?:Article|BlogPosting|NewsArticle)"/.test(updated)){
+    const ld={"@context":"https://schema.org","@type":"Article",headline:article.title,description:article.seoDescription||article.subtitle,author:article.author?{"@type":"Person",name:article.author}:undefined,datePublished:/^\d{4}-\d{2}-\d{2}$/.test(article.dateISO||"")?article.dateISO:undefined,mainEntityOfPage:SITE_URL+article.url,image:article.image?new URL(article.image,SITE_URL).href:undefined,publisher:{"@type":"Organization",name:"Agorà Rimini Podcast",url:SITE_URL}};
+    updated=updated.replace("</head>",()=> '<!-- agora-article-schema-start --><script type="application/ld+json">'+json(ld)+'</script><!-- agora-article-schema-end --></head>');
   }
   if(article.seoDescription)updated=updated.replace(/(<meta name="description" content=")[^"]*"/,(_,prefix)=>prefix+escapeHtml(article.seoDescription)+'"');
   if(updated!==original)writeFileSync(file,updated);
