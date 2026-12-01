@@ -252,15 +252,12 @@ ${topicBlock(topics, related)}
 <footer>© Agorà Rimini Podcast · Rimini, Italia</footer></body></html>`;
   const file = join(OUTPUT_DIR, slug, "index.html");
   mkdirSync(dirname(file), { recursive: true });
-  // Update only the generated description on historical pages, preserving custom markup and URLs.
-  if (!existsSync(file)) writeFileSync(file, html);
-  else {
-    const previous = readFileSync(file, "utf8");
+  // Targeted update: keep historic custom markup, canonical URLs and players.
+  {
+    const previous = existsSync(file) ? readFileSync(file, "utf8") : html;
     let updated = previous.replace(/<p class="lead">[\s\S]*?<\/p>/, () => '<p class="lead">' + escapeHtml(fullDescription) + '</p>');
-    updated = updated.replace(/<section class="episode-topics"[\s\S]*?<\/section>\s*/g, "");
-    updated = updated.replace('<div class="player">', () => topicBlock(topics, related) + '\n<div class="player">');
-    // Keep the update byte-stable, including whitespace.
-    updated = updated.replace(/\n+(?=<section class="episode-topics"|<div class="player">)/g, "\n");
+    updated = updated.replace(/\s*<section class="episode-topics"[\s\S]*?<\/section>\s*/g, "\n");
+    updated = updated.replace(/\s*<div class="player">/, () => '\n' + topicBlock(topics, related).trim() + (topicBlock(topics, related) ? '\n' : '') + '<div class="player">');
     updated = updated.replace(/(<meta name="description" content=")[^"]*"/, (_, prefix) => prefix + escapeHtml(description) + '"');
     if (!existsSync(file) || updated !== previous) writeFileSync(file, updated);
   }
@@ -292,6 +289,21 @@ if(hubs.length){
     writeFileSync(join("temi",h.slug,"index.html"),hubPage(h.label,"Puntate e articoli di Agorà Rimini Podcast su "+h.label.toLowerCase()+".",url,body,h.items));
     hubUrls.push({loc:SITE_URL+url});
   }
+}
+// Static reciprocal links and article metadata: never replace editorial body.
+for(const article of editorialArticles){
+  const file=join(article.url.slice(1),"index.html");
+  const original=readFileSync(file,"utf8");
+  let updated=original.replace(/<!-- agora-seo-start -->[\s\S]*?<!-- agora-seo-end -->/g,"");
+  const related=episodes.map(e=>({item:episodeItem(e),score:score(article,e)+(editorialRelated.get(e.id)||[]).some(a=>a.url===article.url)*10})).filter(x=>x.score>=2).sort((a,b)=>b.score-a.score||a.item.url.localeCompare(b.item.url)).slice(0,4);
+  const links=related.map(x=>'<li><a href="'+escapeHtml(x.item.url)+'">'+escapeHtml(x.item.title)+'</a></li>').join("");
+  const themeLinks=hubs.filter(h=>h.items.some(i=>i.url===article.url)).map(h=>'<li><a href="/temi/'+h.slug+'/">'+escapeHtml(h.label)+'</a></li>').join("");
+  if(links||themeLinks){
+    const block='<!-- agora-seo-start --><section aria-label="Contenuti correlati"><h2>Approfondisci su Agorà</h2><ul>'+links+themeLinks+'</ul></section><!-- agora-seo-end -->';
+    updated=updated.replace(/<\/article>/,()=>block+'</article>');
+  }
+  if(article.seoDescription)updated=updated.replace(/(<meta name="description" content=")[^"]*"/,(_,prefix)=>prefix+escapeHtml(article.seoDescription)+'"');
+  if(updated!==original)writeFileSync(file,updated);
 }
 const cards = episodes.map((episode) => `<a class="card" href="/puntate/${pageSlug(episode)}/"><small>${category(episode)} · ${escapeHtml(humanDate(episode.pubDate))}</small><h2>${escapeHtml(episode.title)}</h2><p>${escapeHtml(shortDescription(episode).slice(0, 150))}</p></a>`).join("");
 const listCanonical = SITE_URL + "/puntate/";
