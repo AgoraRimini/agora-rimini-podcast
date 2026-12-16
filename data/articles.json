@@ -1,5 +1,14 @@
 [
   {
+    "category": "Tecnologia",
+    "author": "Fabio",
+    "title": "Il Progresso Tecnologico",
+    "subtitle": "Il rame, la fibra, le onde radio.",
+    "date": "16 dicembre 2026",
+    "url": "/articoli/il-progresso-tecnologico/",
+    "image": "/assets/articles/il-progresso-tecnologico.webp"
+  },
+  {
     "category": "Pensieri liberi",
     "author": "Paolo",
     "title": "La pancia è sazia, il cervello è vuoto",
