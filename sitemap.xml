@@ -13,8 +13,14 @@
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://agorariminipodcast.it/articoli/il-progresso-tecnologico/</loc>
+    <loc>https://agorariminipodcast.it/articoli/la-liberta-non-e-cointestabile/</loc>
     <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://agorariminipodcast.it/articoli/il-progresso-tecnologico/</loc>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -894,10 +900,4 @@
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
-<url>
-  <loc>https://agorariminipodcast.it/articoli/la-liberta-non-e-cointestabile/</loc>
-  <lastmod>2026-12-21</lastmod>
-  <changefreq>monthly</changefreq>
-  <priority>0.8</priority>
-</url>
 </urlset>
