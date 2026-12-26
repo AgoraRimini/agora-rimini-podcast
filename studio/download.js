@@ -10,7 +10,7 @@ async function prepareDownload() {
   try {
     const raw = Uint8Array.from(atob(fragment.replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0));
     const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']);
-    const response = await fetch('./soundboard-1.0.0.bin', {redirect: 'error'});
+    const response = await fetch('./soundboard-1.0.1.bin', {redirect: 'error'});
     if (!response.ok) throw new Error('Download');
     const data = new Uint8Array(await response.arrayBuffer());
     const apk = await crypto.subtle.decrypt({name: 'AES-GCM', iv: data.slice(0, 12)}, key, data.slice(12));
