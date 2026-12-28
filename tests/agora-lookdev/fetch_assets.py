@@ -29,14 +29,16 @@ def pick(d,key,size,formats=("jpg","png")):
     return None
 def texture(item):
     key,(asset,size)=item;d=files(asset);out={}
-    for name,options in {"color":["Diffuse","diff"],"normal":["nor_gl","Normal_GL"],"arm":["arm"],"rough":["Rough"],"ao":["AO"],"height":["Displacement"]}.items():
+    for name,options in {"color":["Diffuse","diff"],"normal":["nor_gl","Normal_GL"],"arm":["arm"],"rough":["Rough"],"ao":["AO"],"height":["Displacement","disp"]}.items():
         if name in ("rough","ao") and "arm" in out:continue
-        if name=="height" and key!="paving":continue
         chosen=next((x for opt in options if (x:=pick(d,opt,size))),None)
         if not chosen:continue
         f,ext=chosen;path=ASSETS/"materials"/f"{key}-{name}.{ext}";download(f["url"],path,f.get("md5"));out[name]=str(path.relative_to(ROOT))
     if not all(name in out for name in ("color","normal")):raise RuntimeError(f"Missing color or normal map for {asset}: {list(d)}")
     if not ("arm" in out or "rough" in out):raise RuntimeError("Missing physical roughness map for "+asset)
+    # Photographic height data for additional relief on all important surfaces.
+    if "height" not in out:
+        print("HEIGHT MAP UNAVAILABLE",key,flush=True)
     print("MATERIAL",key,asset,out,flush=True)
     return key,out
 def hdr(asset="pretville_street",name="street"):
@@ -74,6 +76,8 @@ def safe(key,fun):
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
     futures=[pool.submit(texture,x) for x in defs.items()]
     hf=pool.submit(hdr);skyf=pool.submit(hdr,"grasslands_sunset","sky");props=[pool.submit(safe,"plant",lambda:model("potted_plant_02","plant")),pool.submit(safe,"human",human)]
+    for alias,asset in {"streetlamp":"street_lamp_01","walllamp":"street_lamp_02","door":"large_castle_door","terracotta":"potted_plant_01","cabinet":"WoodenTable_03","radio":"boombox","cassette":"cassette_player","bench":"painted_wooden_bench"}.items():
+        props.append(pool.submit(safe,alias,lambda asset=asset,alias=alias:model(asset,alias)))
     maps=dict(f.result() for f in futures);lighting=hf.result();sky=skyf.result();models=dict(f.result() for f in props)
 # Only images from the project's own published article, episode and song catalogues. No audio download.
 from PIL import Image,ImageOps

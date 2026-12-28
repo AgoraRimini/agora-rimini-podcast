@@ -1,4 +1,4 @@
-name: Anteprime direzione artistica Agorà 3D
+name: Anteprime direzione artistica Agorà 3D AAA
 on:
   push:
     branches: [agora-3d]
@@ -9,7 +9,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,9 +32,10 @@ jobs:
             lookdev-preview/assets
             lookdev-preview/manifest.json
           restore-keys: |
+            agora-lookdev-assets-v3-
             agora-lookdev-assets-v2-
             agora-lookdev-assets-v1-
-          key: agora-lookdev-assets-v3-${{ hashFiles('tests/agora-lookdev/fetch_assets.py','data/articles.json','data/episodes.json','data/content-catalog.json') }}
+          key: agora-lookdev-assets-v4-${{ hashFiles('tests/agora-lookdev/fetch_assets.py','data/articles.json','data/episodes.json','data/content-catalog.json') }}
       - name: Scarica materiali fotografici e modelli con licenza CC0
         run: |
           python tests/agora-lookdev/fetch_assets.py
@@ -61,6 +62,10 @@ jobs:
           for i,f in enumerate(files[:4]):
               im=Image.open(f).convert("RGB");im.thumbnail((720,405));sheet.paste(im,((i%2)*720,(i//2)*405))
           sheet.save("lookdev-renders/00-contact-sheet.jpg",quality=88)
+          details=Image.new('RGB',(1440,810),(24,24,24))
+          for i,f in enumerate(files[4:8]):
+              im=Image.open(f).convert('RGB');im.thumbnail((720,405));details.paste(im,((i%2)*720,(i//2)*405))
+          details.save('lookdev-renders/00-detail-sheet.jpg',quality=88)
           buf=io.BytesIO();sheet.save(buf,format="JPEG",quality=76,optimize=True)
           s=base64.b64encode(buf.getvalue()).decode()
           for n in range(0,len(s),3500):print("LOOKDEV_JPEG "+s[n:n+3500])
@@ -69,11 +74,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-3D-render-lookdev
+          name: Agora-3D-AAA-renders
           path: lookdev-renders/
       - name: Consegna visualizzatore e materiali
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-3D-lookdev-interattivo
+          name: Agora-3D-AAA-interattivo
           path: lookdev-preview/
