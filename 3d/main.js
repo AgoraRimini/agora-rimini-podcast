@@ -74,6 +74,11 @@ const waterJets=[];for(let i=0;i<8;i++){let a=i*Math.PI/4;const points=[];for(le
 // Soft procedural haze in the sun shafts; true screen-space AO on desktop.
 function shaft(p,x,y,z,angle=.65){const g=new T.ConeGeometry(1.6,10,32,1,true);const m=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec2 v;void main(){float a=sin(v.y*3.14159)*.045;gl_FragColor=vec4(1.0,.78,.42,a);}' });const o=mesh(g,m,p,x,y,z,false);o.rotation.z=angle;return o}
 shaft(scene,-16,5.1,-.8);shaft(scene,-12,5.1,1.8);
+// Batch repeated static geometry by material to reduce draw calls on mobile and software GPUs.
+scene.updateMatrixWorld(true);
+const batches=new Map();
+scene.traverse(o=>{if(!o.isMesh||o.material.transparent||!(o.geometry===boxGeo||o.geometry===sphereGeo))return;const key=o.geometry.uuid+':'+o.material.uuid+':'+o.castShadow;let list=batches.get(key);if(!list)batches.set(key,list=[]);list.push(o)});
+for(const list of batches.values()){if(list.length<3)continue;const first=list[0], batch=new T.InstancedMesh(first.geometry,first.material,list.length);batch.name='Static geometry batch';batch.castShadow=first.castShadow;batch.receiveShadow=true;list.forEach((o,i)=>{batch.setMatrixAt(i,o.matrixWorld);o.visible=false});batch.instanceMatrix.needsUpdate=true;scene.add(batch)}
 const player=group(scene,0,0,8), skin=material(0xc48e66), shirt=material(0x264d48), pants=material(0x303d45), shoes=material(0x242522), hair=material(0x473b32);
 const body=group(player);box(body,pants,0,.68,0,.54,.27,.34);sphere(body,shirt,0,1.08,0,.41,.47,.29);box(body,shirt,0,.89,0,.64,.31,.4);cyl(body,skin,0,1.53,0,.105,.17);
 sphere(body,skin,0,1.77,.015,.25,.3,.25);sphere(body,hair,0,1.95,-.035,.255,.145,.25);sphere(body,skin,0,1.76,.25,.065,.07,.08);for(let n of [-1,1]){sphere(body,skin,n*.25,1.75,0,.055,.095,.055);sphere(body,shoes,n*.09,1.82,.225,.025,.025,.018)}
