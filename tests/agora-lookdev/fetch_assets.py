@@ -39,8 +39,8 @@ def texture(item):
     if not ("arm" in out or "rough" in out):raise RuntimeError("Missing physical roughness map for "+asset)
     print("MATERIAL",key,asset,out,flush=True)
     return key,out
-def hdr():
-    d=files("pretville_street");f=d["hdri"]["2k"]["hdr"];p=ASSETS/"lighting"/"street.hdr";download(f["url"],p,f.get("md5"));return str(p.relative_to(ROOT))
+def hdr(asset="pretville_street",name="street"):
+    d=files(asset);f=d["hdri"]["2k"]["hdr"];p=ASSETS/"lighting"/(name+".hdr");download(f["url"],p,f.get("md5"));return str(p.relative_to(ROOT))
 def model(id,alias):
     d=files(id);f=d["gltf"]["1k"]["gltf"];p=ASSETS/"models"/alias/"model.gltf"
     download(f["url"],p,f.get("md5"))
@@ -73,8 +73,8 @@ def safe(key,fun):
     except Exception as e:print("OPTIONAL FAILED",key,str(e),flush=True);return (key,None)
 with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
     futures=[pool.submit(texture,x) for x in defs.items()]
-    hf=pool.submit(hdr);props=[pool.submit(safe,"plant",lambda:model("potted_plant_02","plant")),pool.submit(safe,"human",human)]
-    maps=dict(f.result() for f in futures);lighting=hf.result();models=dict(f.result() for f in props)
+    hf=pool.submit(hdr);skyf=pool.submit(hdr,"grasslands_sunset","sky");props=[pool.submit(safe,"plant",lambda:model("potted_plant_02","plant")),pool.submit(safe,"human",human)]
+    maps=dict(f.result() for f in futures);lighting=hf.result();sky=skyf.result();models=dict(f.result() for f in props)
 # Only images from the project's own published article, episode and song catalogues. No audio download.
 from PIL import Image,ImageOps
 def web_asset(src,dst):
@@ -103,6 +103,6 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
     for kind,i,dst in pool.map(make_cover,[(k,i,item) for k,items in groups.items() for i,item in enumerate(items)]):groups[kind][i]["image"]=dst
 for items in groups.values():
     for item in items:item.pop("source",None)
-manifest={"materials":maps,"hdri":lighting,"models":models,"content":groups}
+manifest={"materials":maps,"hdri":lighting,"sky":sky,"models":models,"content":groups}
 (ROOT/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2),encoding="utf-8")
 print("MANIFEST",json.dumps({"materials":list(maps),"models":models,"covers":{k:sum(bool(v["image"]) for v in x) for k,x in groups.items()}},ensure_ascii=False),flush=True)
