@@ -1,0 +1,61 @@
+name: Anteprime direzione artistica Agorà 3D
+on:
+  push:
+    branches: [agora-3d]
+    paths: ['3d/lookdev/**','tests/agora-lookdev/**','.github/workflows/agora-3d-lookdev.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dipendenze rendering
+        run: |
+          npm install --no-save --ignore-scripts three@0.160.1 playwright@1.56.1
+          python -m pip install Pillow
+          mkdir -p lookdev-preview/vendor
+          cp -r node_modules/three/build node_modules/three/examples/jsm lookdev-preview/vendor/
+          cp node_modules/three/LICENSE lookdev-preview/vendor/LICENSE
+          cp 3d/lookdev/index.html 3d/lookdev/scene.js lookdev-preview/
+      - uses: actions/cache@v4
+        with:
+          path: |
+            lookdev-preview/assets
+            lookdev-preview/manifest.json
+          key: agora-lookdev-assets-v1-${{ hashFiles('tests/agora-lookdev/fetch_assets.py','data/articles.json','data/episodes.json','data/content-catalog.json') }}
+      - name: Scarica materiali fotografici e modelli con licenza CC0
+        run: |
+          if [ ! -f lookdev-preview/manifest.json ]; then
+            python tests/agora-lookdev/fetch_assets.py
+          fi
+          node --check lookdev-preview/scene.js
+      - name: Prepara avvio Windows
+        run: |
+          cp tests/agora-lookdev/serve.cjs lookdev-preview/
+          cp 3d/lookdev/README.md lookdev-preview/
+          printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "Agora Lookdev server" node serve.cjs\r\ntimeout /t 2 /nobreak >nul\r\nstart "" http://127.0.0.1:4174/\r\n' > lookdev-preview/AVVIA.cmd
+      - name: Rendering effettivo Three.js in Chrome
+        run: |
+          node lookdev-preview/serve.cjs &
+          node tests/agora-lookdev/render.mjs
+      - name: Esporta quattro anteprime
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Agora-3D-render-lookdev
+          path: lookdev-renders/
+      - name: Consegna visualizzatore e materiali
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Agora-3D-lookdev-interattivo
+          path: lookdev-preview/
