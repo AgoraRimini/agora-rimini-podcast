@@ -1,4 +1,4 @@
-name: Agorà 3D — Ortho procedural
+name: Agorà — Diorami statici 4K
 on:
   push:
     branches: [agora-3d]
@@ -9,7 +9,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,6 +45,21 @@ jobs:
         run: |
           node lookdev-preview/serve.cjs &
           node tests/agora-lookdev/render.mjs
+      - name: Esporta visualizzatore statico con immagini 4K
+        run: |
+          mkdir -p static-preview/images
+          cp 3d/lookdev/static.html static-preview/index.html
+          cp 3d/lookdev/README.md static-preview/README.md
+          cp tests/agora-lookdev/AVVIA-STATICO.cmd static-preview/AVVIA.cmd
+          python - <<'PY'
+          from PIL import Image
+          from pathlib import Path
+          for i,name in enumerate(['piazza','studio','records','news'],1):
+              im=Image.open(Path('lookdev-renders')/f'{i:02d}-{name}.png').convert('RGB')
+              assert im.size==(3840,2160),im.size
+              im.save(Path('static-preview/images')/f'{name}.webp',quality=94,method=6)
+          PY
+          node tests/agora-lookdev/test-static.mjs
       - name: Contact sheet renderizzata e verifica visiva
         if: always()
         run: |
@@ -66,11 +81,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-3D-Ortho-renders
+          name: Agora-Diorami-4K-renders
           path: lookdev-renders/
       - name: Consegna visualizzatore e materiali
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-3D-Ortho-interattivo
-          path: lookdev-preview/
+          name: Agora-Diorami-Statici-4K
+          path: static-preview/

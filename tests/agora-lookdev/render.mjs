@@ -6,11 +6,11 @@ const results=[];
 try{
 for(const [i,view] of ['piazza','studio','records','news'].entries()){
  const [name,detail]=view.split(':');
- const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
+ const page=await browser.newPage({viewport:{width:3840,height:2160},deviceScaleFactor:1});
  let errs=[];page.on('pageerror',e=>{errs.push(e.message);console.error("PAGE ERROR",e.message)});page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log("BROWSER",name,m.type(),m.text().slice(0,1200));if(m.type()==='error'&&/shader error|VALIDATE_STATUS|ERROR: 0:|WebGLProgram/i.test(m.text()))errs.push(m.text().slice(0,1500))});page.on('requestfailed',r=>console.log("REQUEST FAILED",r.url(),r.failure()));
- await page.goto('http://127.0.0.1:4175/?render=1&scene='+name+(detail?'&detail='+detail:''),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__ready===true||window.__error,undefined,{timeout:120000}).catch(e=>{console.error(e.message);throw e});
+ await page.goto('http://127.0.0.1:4175/?render=1&scene='+name+(detail?'&detail='+detail:''),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__ready===true||window.__error,undefined,{timeout:240000}).catch(e=>{console.error(e.message);throw e});
  const error=await page.evaluate(()=>window.__error);if(error)throw Error(error);
- const metadata=await page.evaluate(()=>window.__metadata);if(metadata?.camera!=='orthographic')throw Error('Versione non ortografica: '+JSON.stringify(metadata));const file=String(i+1).padStart(2,'0')+'-'+name+(detail?'-'+detail:'')+'.png';await page.screenshot({path:dir+'/'+file,timeout:100000});results.push({name,detail,file,metadata,errors:errs});console.log('RENDER COMPLETED',name,JSON.stringify(metadata));
+ const metadata=await page.evaluate(()=>window.__metadata);if(metadata?.camera!=='orthographic')throw Error('Versione non ortografica: '+JSON.stringify(metadata));const file=String(i+1).padStart(2,'0')+'-'+name+(detail?'-'+detail:'')+'.png';await page.screenshot({path:dir+'/'+file,timeout:180000});results.push({name,detail,file,metadata,errors:errs});console.log('RENDER COMPLETED',name,JSON.stringify(metadata));
  await page.close();
 }
 await fs.writeFile(dir+'/render-report.json',JSON.stringify(results,null,2));

@@ -1,7 +1,7 @@
-# Agorà Rimini — lookdev ortografico
+# Agorà Rimini — Diorami statici 4K
 
-Anteprima artistica isolata dal sito pubblico. Quattro scene originali: piazza, studio, Il Rumore, edicola. Camera ortografica, diorama a pareti sezionate per gli interni. Materiali procedurali deterministici (512²) con albedo, normal, roughness, AO e height; cielo equirettangolare HDR float, illuminazione direzionale, ombre PCF morbide, SAO e scattering volumetrico. Copertine e titoli provengono dal catalogo originale. Nessuna immagine generativa o acqua dinamica.
+Estrai l'intero ZIP e apri AVVIA.cmd oppure index.html: non serve Node, server, connessione o WebGL. I quattro ambienti sono immagini originali ortografiche 3840×2160 prerenderizzate con materiali procedurali e luci/ombre calcolate offline. La vista non ruota e non si sposta: zoom centrale con pulsanti, rotellina o pinch; cambio scena tramite navigazione. Non sostituisce il sito pubblico.
 
-Il workflow genera quattro PNG 1920×1080 con Chrome/WebGL e pubblica il visualizzatore in un artefatto separato. Avviare AVVIA.cmd dopo l'estrazione del pacchetto. Il server Ortho usa la porta 4175, oppure sceglie automaticamente una porta libera se occupata. Il browser viene aperto solo dopo l'avvio del server corretto. Per fermarlo, chiudere la console o premere Ctrl+C. Nessun deploy Pages.
+Il sorgente Three.js nel repository è esclusivamente la pipeline di prerendering delle immagini. Texture procedurali 1024², illuminazione HDR float, sole direzionale caldo, ombre PCF, SAO e volumetria. Copertine del catalogo originale preservate. Nessuna immagine IA usata per simulare i render.
 
-Fase lookdev, in attesa di approvazione.
+Fase lookdev, in attesa di approvazione grafica.
