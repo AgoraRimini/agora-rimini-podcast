@@ -6,6 +6,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {SAOPass} from 'three/addons/postprocessing/SAOPass.js';
 import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+import {SavePass} from 'three/addons/postprocessing/SavePass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const $=q=>document.querySelector(q);
@@ -69,7 +70,7 @@ if(balcony){box(p,M.stone,x,y-h/2-.14,z+.52,w+1.1,.16,.98);for(let i=0;i<12;i++)
 }
 function displayCover(p,kind,index,x,y,z,w=.45,h=w,rot=0){const items=content[kind],item=items[index%Math.max(1,items.length)],t=coverMaps[kind][index%Math.max(1,items.length)];const map=t||texture((c,a,b)=>{c.fillStyle=['#534b3a','#446052','#633e32','#676d62'][index%4];c.fillRect(0,0,a,b);c.fillStyle='#efe4c8';c.font='bold 32px Georgia';c.textAlign='center';c.fillText(item?.title?.slice(0,28)||'AGORÀ',a/2,b*.45,a-20)},512,512);const m=std(0xffffff,.82,0,{map});const g=rootOf(p,x,y,z);g.rotation.y=rot;box(g,M.paper,0,0,0,w,h,.019);obj(g,new T.PlaneGeometry(w-.008,h-.008),m,0,0,.011,false);return g}
 function newspaper(p,i,x,y,z,w=.42,h=.57,tilt=0){const item=content.articles[i%content.articles.length],src=coverMaps.articles[i%content.articles.length];const map=texture((c,a,b)=>{c.fillStyle='#e7e0cc';c.fillRect(0,0,a,b);c.fillStyle='#191d19';c.textAlign='center';c.font='bold 70px Georgia';c.fillText('AGORÀ',a/2,80);c.fillRect(22,100,a-44,3);c.font='bold 37px Georgia';let words=(item?.title||'Editoriale').split(' '),line='',y=148;for(const word of words){if(c.measureText(line+' '+word).width>a-50){c.fillText(line,a/2,y);y+=43;line=word}else line+=(line?' ':'')+word}c.fillText(line,a/2,y);if(src?.image)c.drawImage(src.image,25,y+27,a-50,Math.min(290,b-y-125));c.fillStyle='#6b675b';for(let j=0;j<7;j++){c.fillRect(28+(j%2)*((a-48)/2),b-105+Math.floor(j/2)*15,(a-76)/2,3)}},512,700);const g=rootOf(p,x,y,z);g.rotation.x=tilt;box(g,M.paper,0,0,0,w,h,.022);obj(g,new T.PlaneGeometry(w,h),std(0xffffff,.9,0,{map}),0,0,.012,false);return g}
-function setupScene(outdoor){const s=new T.Scene();s.environment=env;s.background=outdoor?backgroundSky:new T.Color(0x151713);if(outdoor){s.backgroundBlurriness=.018;s.backgroundIntensity=.75}s.fog=outdoor?new T.Fog(0xc0c9cc,39,100):null;const hemi=new T.HemisphereLight(outdoor?0xc7d7e5:0xb8bdcb,outdoor?0x997d61:0x5d4938,outdoor?.48:.38);s.add(hemi);return s}
+function setupScene(outdoor){const s=new T.Scene();s.environment=env;s.background=outdoor?backgroundSky:new T.Color(0x151713);if(outdoor){s.backgroundBlurriness=.018;s.backgroundIntensity=.75}s.fog=outdoor?new T.Fog(0xc0c9cc,39,100):null;const hemi=new T.HemisphereLight(outdoor?0xc7d7e5:0xb8bdcb,outdoor?0x997d61:0x5d4938,outdoor?.54:.42);s.add(hemi);return s}
 function sunlight(p,pos,target,intensity=3.0,range=32){const sun=new T.DirectionalLight(0xffe0b0,intensity);sun.position.set(...pos);sun.target.position.set(...target);p.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(clean?4096:2048,clean?4096:2048);Object.assign(sun.shadow.camera,{left:-range,right:range,top:range,bottom:-range,near:.2,far:90});sun.shadow.normalBias=.027;sun.shadow.bias=-.00012;sun.shadow.radius=2.8;return sun}
 function point(p,color,intensity,pos,distance=10){const l=new T.PointLight(color,intensity,distance,2);l.position.set(...pos);p.add(l);return l}
 function spot(p,color,intensity,pos,target,angle=.5,shadows=false){const l=new T.SpotLight(color,intensity,18,angle,.55,2);l.position.set(...pos);l.target.position.set(...target);l.castShadow=shadows;if(shadows){l.shadow.mapSize.set(1024,1024);l.shadow.bias=-.0001;l.shadow.normalBias=.02}p.add(l,l.target);return l}
@@ -172,7 +173,7 @@ return {scene:s,position:V(2.95,1.96,3.45),target:V(-.33,1.64,-1.35),fov:56}}
 function recordDisc(p,x,y,z,r=.16){const o=cyl(p,M.black,x,y,z,r,.015,r,64);for(let i=0;i<5;i++){const g=ring(p,std(0x343532,.37,.08),x,y+.009,z,r*(.43+i*.105),.0014,Math.PI/2)}cyl(p,std(0xad784b,.7),x,y+.011,z,r*.26,.002,r*.26,24);return o}
 function turntable(p,x,z,y=.94){box(p,M.darkWood,x,y+.05,z,.65,.11,.49);box(p,M.metal,x,y+.115,z,.59,.035,.43);recordDisc(p,x-.08,y+.145,z,.19);cyl(p,M.chrome,x-.08,y+.162,z,.012,.025);cyl(p,M.brass,x+.19,y+.144,z-.12,.045,.055);beam(p,M.chrome,[x+.19,y+.18,z-.12],[x+.13,y+.19,z+.02],.011);beam(p,M.chrome,[x+.13,y+.19,z+.02],[x+.06,y+.17,z+.06],.010);box(p,M.black,x+.06,y+.17,z+.07,.04,.027,.063)}
 function shelf(p,x,z,w,h,kind,row=0,rotate=0){const g=rootOf(p,x,0,z);g.rotation.y=rotate;box(g,M.darkWood,0,h/2,-.15,w,h,.26);for(let n of [-1,1])box(g,M.wood,n*(w/2-.07),h/2,.12,.13,h,.55);for(let j=0;j<4;j++){let y=.33+j*(h-.55)/4;box(g,M.darkWood,0,y,.10,w,.10,.57);for(let k=0;k<Math.floor(w/.44);k++){let xx=-w/2+.30+k*.44; if((j+2*k+row)%9===7)continue;let c=kind==='songs'?displayCover(g,kind,row+j*3+k,xx,y+.28,.29,.42,.43):newspaper(g,row+j*3+k,xx,y+.31,.31,.39,.56,-.08);c.rotation.x=-.08-rnd()*.11;c.rotation.z=(rnd()-.5)*.045;}}}
-function recordsRoom(){const s=setupScene(false);roomShell(s,0xa69879,9.4,7.5);s.userData.cone={source:V(3.1,3.3,2.7),target:V(-.65,.85,-1.5),radius:.62};point(s,0xe7d2ab,32,[3.2,2.2,2.6],6);box(s,M.brick,0,1.75,-3.66,9.15,3.5,.12);
+function recordsRoom(){const s=setupScene(false);roomShell(s,0xa69879,9.4,7.5);s.userData.cone={source:V(3.1,3.3,2.7),target:V(-.65,.85,-1.5),radius:.62};point(s,0xe7d2ab,32,[3.2,2.2,2.6],6);point(s,0xd4e4e6,12,[-3.4,1.9,1.3],5);box(s,M.brick,0,1.75,-3.66,9.15,3.5,.12);
 const sign=placard(s,'IL RUMORE',0,3.03,-3.51,4.9,.58,'#303a2e','#ecd29c','bold 118px Georgia');sign.material.emissive=new T.Color(0x66512e);sign.material.emissiveIntensity=.3;
 shelf(s,0,-3.35,7.9,2.56,'songs');shelf(s,-4.1,-.4,4.8,2.55,'songs',3,Math.PI/2);
 for(let idx=0;idx<2;idx++){const x=-1.85+idx*2.05,z=.12;contact(s,x,z,2.1,1.2);box(s,M.darkWood,x,.50,z,1.82,1,.86);box(s,M.aged,x,.97,z,1.91,.12,.92);for(let i=0;i<3;i++){box(s,M.black,x-.61+i*.61,1.22,z,.06,.46,.69);for(let j=0;j<8;j++){const c=displayCover(s,'songs',idx*3+i+j,x-.60+i*.61+j*.045,1.23,z+.13-j*.042,.43,.43);c.rotation.x=-.20;c.rotation.y=-.07}}}
@@ -180,7 +181,7 @@ box(s,M.darkWood,2.65,.46,-2.1,1.7,.92,1.05);turntable(s,2.65,-2.1,.94);scanned(
 box(s,M.aged,3.5,.45,1.3,1.3,.90,.70);monitor(s,3.5,1.29,1.2,.68);plant(s,3.85,-.81,1.15);
 for(let i=0;i<4;i++){displayCover(s,'songs',i,4.55,1.75+(i%2)*.7,-2.35+Math.floor(i/2)*.85,.57,.57,-Math.PI/2)}
 ceilingTrack(s,-2.2,.2,-2.2,-1.0);ceilingTrack(s,1.5,.3,.2,-2.0);spot(s,0xffd2a0,68,[.7,3.3,2.35],[0,.9,-.3],.65,true);point(s,0xdab991,15,[-2.8,2.9,-2.9],5);return {scene:s,position:V(2.95,1.93,3.24),target:V(-.65,1.37,-1.25),fov:65}}
-function newsRoom(){const s=setupScene(false);roomShell(s,0xbbb69d,8.6,6.95);s.userData.cone={source:V(2.6,3.28,2.7),target:V(-1.4,.85,-1.3),radius:.53};point(s,0xd1e0e0,24,[2.3,2.3,2.4],6);scanned(s,'cabinet',-2.85,0,2.0,.79,Math.PI/2);const paperWall=pbr('wall',0xc6bda8);box(s,paperWall,0,1.75,-3.35,8.3,3.5,.12);
+function newsRoom(){const s=setupScene(false);roomShell(s,0xbbb69d,8.6,6.95);s.userData.cone={source:V(2.6,3.28,2.7),target:V(-1.4,.85,-1.3),radius:.53};point(s,0xd1e0e0,24,[2.3,2.3,2.4],6);point(s,0xece6d5,11,[-2.2,2,1.5],5);scanned(s,'cabinet',-2.85,0,2.0,.79,Math.PI/2);const paperWall=pbr('wall',0xc6bda8);box(s,paperWall,0,1.75,-3.35,8.3,3.5,.12);
 const m=std(0x3c5a48,.58,.05);box(s,m,0,3.00,-3.19,7.6,.64,.16);placard(s,'L’EDICOLA',0,3.00,-3.10,7.2,.50,'#344e3d','#ecd7b2','bold 125px Georgia');
 shelf(s,-.75,-2.98,6.2,2.50,'articles');shelf(s,-3.76,-.35,4.8,2.55,'articles',5,Math.PI/2);
 const counter=rootOf(s,1.12,0,.28);counter.rotation.y=-.04;contact(counter,0,0,3.6,1.7);box(counter,m,0,.48,0,3.4,.96,1.06);box(counter,M.wood,0,.98,0,3.57,.12,1.17);for(let j=0;j<8;j++){box(counter,M.paper,-1.26+(j%4)*.83,1.075,.15-Math.floor(j/4)*.53,.65,.07,.42);const p=newspaper(counter,j,-1.26+(j%4)*.83,1.128,.15-Math.floor(j/4)*.53,.63,.40,-Math.PI/2)}for(let i=0;i<6;i++)box(counter,M.metal,-1.5+i*.6,.44,.56,.02,.80,.015);
@@ -189,11 +190,11 @@ plant(s,3.61,2.48,.8);ceilingTrack(s,-1.6,.2,-1.2,-1.9);ceilingTrack(s,1.9,.2,1.
 // Scattering integrated along the visible view ray. Directional light samples
 // the actual packed sun shadow map, so rays are interrupted by buildings.
 const volumeShader={
-uniforms:{tDiffuse:{value:null},tDepth:{value:null},tShadow:{value:null},invProj:{value:new T.Matrix4()},camWorld:{value:new T.Matrix4()},sunMatrix:{value:new T.Matrix4()},sunDir:{value:V(0,1,0)},lightSource:{value:V(0,3,0)},lightAxis:{value:V(0,-1,0)},coneWidth:{value:.55},isOutdoor:{value:1},strength:{value:1}},
+uniforms:{tDiffuse:{value:null},tOriginal:{value:null},tDepth:{value:null},tShadow:{value:null},invProj:{value:new T.Matrix4()},camWorld:{value:new T.Matrix4()},sunMatrix:{value:new T.Matrix4()},sunDir:{value:V(0,1,0)},lightSource:{value:V(0,3,0)},lightAxis:{value:V(0,-1,0)},coneWidth:{value:.55},isOutdoor:{value:1},strength:{value:1}},
 vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
 fragmentShader:`#include <packing>
 varying vec2 vUv;
-uniform sampler2D tDiffuse,tDepth,tShadow;
+uniform sampler2D tDiffuse,tOriginal,tDepth,tShadow;
 uniform mat4 invProj,camWorld,sunMatrix;
 uniform vec3 sunDir,lightSource,lightAxis;
 uniform float coneWidth,isOutdoor,strength;
@@ -203,7 +204,7 @@ if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.)return 1.;
 return smoothstep(q.z-.0025,q.z+.0005,unpackRGBAToDepth(texture2D(tShadow,q.xy)));
 }
 void main(){
-vec4 col=texture2D(tDiffuse,vUv);float d=texture2D(tDepth,vUv).x;
+vec4 col=texture2D(tDiffuse,vUv);vec4 original=texture2D(tOriginal,vUv);col.rgb=mix(original.rgb,clamp(col.rgb,original.rgb*.45,original.rgb),.46);float d=texture2D(tDepth,vUv).x;
 vec4 n=invProj*vec4(vUv*2.-1.,min(d,.99998)*2.-1.,1.);
 vec3 eye=camWorld[3].xyz;vec3 endp=(camWorld*vec4(n.xyz/n.w,1.)).xyz;
 vec3 delta=endp-eye;vec3 ray=normalize(delta);
@@ -241,12 +242,12 @@ function selectScene(name){
  if(detail==='studio'&&name==='studio'){camera.position.set(1.7,1.82,1.95);controls.target.set(0,1.18,.05);camera.fov=47;}
  if(detail==='records'&&name==='records'){camera.position.set(3.35,1.7,.1);controls.target.set(2.6,1.1,-2.1);camera.fov=48;}
  if(detail==='news'&&name==='news'){camera.position.set(2.0,1.88,2.1);controls.target.set(1.1,1.06,.25);camera.fov=47;}
- controls.update();renderer.toneMappingExposure=name==='piazza'?1.0:1.04;camera.updateProjectionMatrix();
+ controls.update();renderer.toneMappingExposure=name==='piazza'?1.08:1.10;camera.updateProjectionMatrix();
  if(composer){for(const pass of composer.passes)pass.dispose?.();composer.dispose();}
- composer=new EffectComposer(renderer);composer.addPass(new RenderPass(active.scene,camera));
- sao=new SAOPass(active.scene,camera,new T.Vector2(768,432));Object.assign(sao.params,{saoBias:.55,saoIntensity:.022,saoScale:.72,saoKernelRadius:17,saoMinResolution:0,saoBlur:true,saoBlurRadius:4,saoBlurStdDev:2.0,saoBlurDepthCutoff:.012});composer.addPass(sao);
+ composer=new EffectComposer(renderer);composer.addPass(new RenderPass(active.scene,camera));const rawColor=new SavePass(new T.WebGLRenderTarget(1280,720,{type:T.HalfFloatType,depthBuffer:false}));composer.addPass(rawColor);
+ sao=new SAOPass(active.scene,camera,new T.Vector2(768,432));Object.assign(sao.params,{saoBias:.50,saoIntensity:.018,saoScale:.72,saoKernelRadius:14,saoMinResolution:0,saoBlur:true,saoBlurRadius:4,saoBlurStdDev:2.0,saoBlurDepthCutoff:.012});composer.addPass(sao);
  volume=new ShaderPass(volumeShader);const u=volume.uniforms;u.isOutdoor.value=name==='piazza'?1:0;u.strength.value=mobile?.65:1;
- if(sao.normalRenderTarget?.depthTexture){u.tDepth.value=sao.normalRenderTarget.depthTexture;composer.addPass(volume);}else{console.warn('SAO depth unavailable');volume.dispose();volume=null;}
+ if(sao.normalRenderTarget?.depthTexture){u.tDepth.value=sao.normalRenderTarget.depthTexture;u.tOriginal.value=rawColor.renderTarget.texture;composer.addPass(volume);}else{console.warn('SAO depth unavailable');volume.dispose();volume=null;}
  if(active.scene.userData.cone&&volume){const c=active.scene.userData.cone;u.lightSource.value.copy(c.source);u.lightAxis.value.copy(c.target.clone().sub(c.source).normalize());u.coneWidth.value=c.radius;}
  const bloom=new UnrealBloomPass(new T.Vector2(640,360),.045,.24,2.1);if(!mobile)composer.addPass(bloom);else bloom.dispose();
  composer.addPass(new OutputPass());renderConfig();document.querySelectorAll('[data-scene]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.scene===name)));
