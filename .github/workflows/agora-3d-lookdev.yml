@@ -40,7 +40,7 @@ jobs:
         run: |
           cp tests/agora-lookdev/serve.cjs lookdev-preview/
           cp 3d/lookdev/README.md lookdev-preview/
-          printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "Agora Lookdev server" node serve.cjs\r\ntimeout /t 2 /nobreak >nul\r\nstart "" http://127.0.0.1:4174/\r\n' > lookdev-preview/AVVIA.cmd
+          cp tests/agora-lookdev/AVVIA-ORTHO.cmd lookdev-preview/AVVIA.cmd
       - name: Rendering effettivo Three.js in Chrome
         run: |
           node lookdev-preview/serve.cjs &
