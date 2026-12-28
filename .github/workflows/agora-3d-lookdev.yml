@@ -47,6 +47,23 @@ jobs:
         run: |
           node lookdev-preview/serve.cjs &
           node tests/agora-lookdev/render.mjs
+      - name: Contact sheet renderizzata e verifica visiva
+        if: always()
+        run: |
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          from pathlib import Path
+          import base64,io
+          files=sorted(Path("lookdev-renders").glob("0*.png"))
+          if not files:raise SystemExit(0)
+          sheet=Image.new("RGB",(1440,810),(24,24,24))
+          for i,f in enumerate(files[:4]):
+              im=Image.open(f).convert("RGB");im.thumbnail((720,405));sheet.paste(im,((i%2)*720,(i//2)*405))
+          sheet.save("lookdev-renders/00-contact-sheet.jpg",quality=88)
+          buf=io.BytesIO();sheet.save(buf,format="JPEG",quality=76,optimize=True)
+          s=base64.b64encode(buf.getvalue()).decode()
+          for n in range(0,len(s),3500):print("LOOKDEV_JPEG "+s[n:n+3500])
+          PY
       - name: Esporta quattro anteprime
         if: always()
         uses: actions/upload-artifact@v4
