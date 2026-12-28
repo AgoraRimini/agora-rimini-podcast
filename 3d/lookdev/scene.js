@@ -139,13 +139,13 @@ if(human){
   const bound=new T.Box3();chosen.forEach(p=>bound.union(p.b));const size=bound.getSize(V(0,0,0)),center=bound.getCenter(V(0,0,0));
   if(chosen.length&&size.y>0&&size.x/size.y<1.6&&size.z/size.y<1.2){
     parts.forEach(p=>{if(!chosen.includes(p)&&Math.max(p.sz.x,p.sz.y,p.sz.z)>size.y*1.1)p.o.visible=false;p.o.castShadow=p.o.visible;p.o.receiveShadow=true});
-    const norm=rootOf(s,1.4,0,8.2);norm.rotation.y=Math.PI*.90;const scale=1.79/size.y;rig.scale.setScalar(scale);rig.position.set(-center.x*scale,-bound.min.y*scale,-center.z*scale);norm.add(rig);avatar=norm;
+    const norm=rootOf(s,1.4,0,6.65);norm.rotation.y=Math.PI*.90;const scale=1.79/size.y;rig.scale.setScalar(scale);rig.position.set(-center.x*scale,-bound.min.y*scale,-center.z*scale);norm.add(rig);avatar=norm;
     if(human.animations.length){mixer=new T.AnimationMixer(rig);const clip=human.animations.find(c=>/walk/i.test(c.name))||human.animations[0];mixer.clipAction(clip).play();mixer.update(.32)}
   }else{console.warn('Human dimensions invalid, using temporary reference figure',size.toArray())}
 }
-if(!avatar){const p=rootOf(s,1.4,0,8.2),shirt=std(0x38483d,.9),denim=std(0x283942,.91),skin=std(0xc6a080,.82),shoes=std(0x30302b,.85);ball(p,shirt,0,1.20,0,.29,.38,.16);for(let n of [-1,1]){beam(p,denim,[n*.13,.90,0],[n*.14,.12,.03],.115);ball(p,shoes,n*.14,.075,-.04,.115,.076,.17);beam(p,shirt,[n*.26,1.40,0],[n*.34,1.05,0],.09);beam(p,skin,[n*.34,1.05,0],[n*.28,.83,.03],.065)}cyl(p,skin,0,1.55,0,.075,.12);ball(p,skin,0,1.71,0,.12,.155,.13);ball(p,std(0x34312b,.8),0,1.80,.025,.12,.085,.12)}
-contact(s,1.4,8.2,1.02,1.0);
-return {scene:s,position:V(2.85,2.35,13.00),target:V(-.5,2.95,-4.4),fov:57,mixer,avatar:!!avatar}}
+if(!avatar){const p=rootOf(s,1.4,0,6.65),shirt=std(0x38483d,.9),denim=std(0x283942,.91),skin=std(0xc6a080,.82),shoes=std(0x30302b,.85);ball(p,shirt,0,1.20,0,.29,.38,.16);for(let n of [-1,1]){beam(p,denim,[n*.13,.90,0],[n*.14,.12,.03],.115);ball(p,shoes,n*.14,.075,-.04,.115,.076,.17);beam(p,shirt,[n*.26,1.40,0],[n*.34,1.05,0],.09);beam(p,skin,[n*.34,1.05,0],[n*.28,.83,.03],.065)}cyl(p,skin,0,1.55,0,.075,.12);ball(p,skin,0,1.71,0,.12,.155,.13);ball(p,std(0x34312b,.8),0,1.80,.025,.12,.085,.12)}
+contact(s,1.4,6.65,1.02,1.0);
+return {scene:s,position:V(2.85,2.35,13.00),target:V(-.5,2.70,-4.4),fov:57,mixer,avatar:!!avatar}}
 function roomShell(s,clr,width=9.7,depth=7.8){box(s,M.wood,0,-.12,0,width,.24,depth,false,1.7);box(s,pbr('wall',clr,1,0,.48),0,1.75,-depth/2,width,3.5,.2);for(let n of [-1,1]){box(s,pbr('wall',clr,1,0,.48),n*width/2,1.75,0,.2,3.5,depth);box(s,M.darkWood,n*(width/2-.11),.09,0,.06,.18,depth)}box(s,M.darkWood,0,.09,-depth/2+.12,width,.18,.08);box(s,pbr('plaster',0xdcd4c2,1,0,.32),0,3.57,0,width,.15,depth,false);return {w:width,d:depth}}
 function ceilingTrack(s,x,z,targetX,targetZ,color=0xffdbad){const g=rootOf(s,x,3.4,z);beam(g,M.metal,[-.5,0,0],[.5,0,0],.018);for(let i=-1;i<=1;i++){cyl(g,M.metal,i*.32,-.13,0,.065,.22);cyl(g,lit,i*.32,-.254,0,.051,.035)}spot(s,color,45,[x,3.15,z],[targetX,.8,targetZ],.58,false)}
 function chair(p,x,z,rotation=0){const g=rootOf(p,x,0,z);g.rotation.y=rotation;const leather=pbr('leather',0x635e55,.72,0,.4);contact(g,0,0,.95,.95);for(let i=0;i<5;i++){let a=i*Math.PI*2/5;beam(g,M.chrome,[0,.16,0],[Math.cos(a)*.35,.105,Math.sin(a)*.35],.031);let wheel=cyl(g,M.black,Math.cos(a)*.35,.07,Math.sin(a)*.35,.065,.07);wheel.rotation.z=Math.PI/2}cyl(g,M.chrome,0,.32,0,.045,.34);ball(g,leather,0,.54,0,.33,.078,.30);box(g,M.black,0,.65,-.26,.08,.29,.06);ball(g,leather,0,.92,-.27,.31,.40,.085);for(let n of [-1,1]){beam(g,M.metal,[n*.28,.54,0],[n*.33,.78,0],.025);box(g,leather,n*.33,.80,0,.10,.06,.32)}return g}
@@ -224,8 +224,8 @@ scatter+=beam*stepLen/(1.+l*l*.16);
 }
 }
 vec3 fogColor=mix(vec3(1.,.68,.37),vec3(1.,.78,.53),isOutdoor);
-float amount=clamp(scatter*mix(.055,.014,isOutdoor)*strength,0.,.20);
-vec3 outColor=col.rgb*exp(-optical*.0018*isOutdoor)+fogColor*amount;
+float amount=clamp(scatter*mix(.028,.009,isOutdoor)*strength,0.,.12);
+vec3 outColor=max(col.rgb,vec3(0.))*exp(-optical*.0018*isOutdoor)+fogColor*amount;
 gl_FragColor=vec4(outColor,col.a);
 }`};
 const builders={piazza,studio:studioRoom,records:recordsRoom,news:newsRoom},cache={};let active=null,composer=null,sao=null,volume=null,frames=0;
@@ -244,11 +244,11 @@ function selectScene(name){
  controls.update();renderer.toneMappingExposure=name==='piazza'?1.0:1.04;camera.updateProjectionMatrix();
  if(composer){for(const pass of composer.passes)pass.dispose?.();composer.dispose();}
  composer=new EffectComposer(renderer);composer.addPass(new RenderPass(active.scene,camera));
- sao=new SAOPass(active.scene,camera,new T.Vector2(768,432));Object.assign(sao.params,{saoBias:.18,saoIntensity:.14,saoScale:2.1,saoKernelRadius:34,saoMinResolution:.0001,saoBlur:true,saoBlurRadius:5,saoBlurStdDev:2.4,saoBlurDepthCutoff:.008});composer.addPass(sao);
+ sao=new SAOPass(active.scene,camera,new T.Vector2(768,432));Object.assign(sao.params,{saoBias:.55,saoIntensity:.022,saoScale:.72,saoKernelRadius:17,saoMinResolution:0,saoBlur:true,saoBlurRadius:4,saoBlurStdDev:2.0,saoBlurDepthCutoff:.012});composer.addPass(sao);
  volume=new ShaderPass(volumeShader);const u=volume.uniforms;u.isOutdoor.value=name==='piazza'?1:0;u.strength.value=mobile?.65:1;
  if(sao.normalRenderTarget?.depthTexture){u.tDepth.value=sao.normalRenderTarget.depthTexture;composer.addPass(volume);}else{console.warn('SAO depth unavailable');volume.dispose();volume=null;}
  if(active.scene.userData.cone&&volume){const c=active.scene.userData.cone;u.lightSource.value.copy(c.source);u.lightAxis.value.copy(c.target.clone().sub(c.source).normalize());u.coneWidth.value=c.radius;}
- const bloom=new UnrealBloomPass(new T.Vector2(640,360),.10,.28,1.35);if(!mobile)composer.addPass(bloom);else bloom.dispose();
+ const bloom=new UnrealBloomPass(new T.Vector2(640,360),.045,.24,2.1);if(!mobile)composer.addPass(bloom);else bloom.dispose();
  composer.addPass(new OutputPass());renderConfig();document.querySelectorAll('[data-scene]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.scene===name)));
  frames=0;window.__ready=false;window.__scene=name;window.__metadata={textures:Object.keys(textures),heightMaps:Object.keys(textures).filter(k=>textures[k].height),models:Object.keys(proModels),human:!!human,plant:!!plantModel,ao:'SAO',volumetric:!!volume,covers:Object.fromEntries(Object.entries(coverMaps).map(([k,v])=>[k,v.filter(Boolean).length]))};
 }
