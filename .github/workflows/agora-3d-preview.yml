@@ -8,7 +8,7 @@ permissions:
   contents: read
 jobs:
   preview:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -16,23 +16,23 @@ jobs:
         with:
           node-version: '22'
       - run: |
-          npm install --no-save --ignore-scripts three@0.160.1 playwright@1.51.1
+          npm install --no-save --ignore-scripts three@0.160.1 playwright@1.56.1
           mkdir -p preview/3d preview/data preview/3d/vendor
           cp 3d/*.html 3d/*.css 3d/*.js preview/3d/
+          cp node_modules/three/LICENSE preview/3d/vendor/LICENSE
           cp -r node_modules/three/build preview/3d/vendor/
           cp -r node_modules/three/examples/jsm preview/3d/vendor/
           cp data/episodes.json data/articles.json preview/data/
           cp tests/agora-3d/serve.cjs preview/
           cp 3d/README.md preview/
           sed -i 's|https://cdn.jsdelivr.net/npm/three@0.160.1/|./vendor/|g;s|./vendor/examples/jsm/|./vendor/jsm/|g' preview/3d/index.html
-          printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "" http://127.0.0.1:4173/3d/\r\nnode serve.cjs\r\n' > preview/AVVIA.cmd
+          printf '@echo off\r\ncd /d "%%~dp0"\r\nstart "Agora 3D server" node serve.cjs\r\ntimeout /t 2 /nobreak >nul\r\nstart "" http://127.0.0.1:4173/3d/\r\n' > preview/AVVIA.cmd
           node --check preview/3d/main.js
           node --check preview/3d/catalog.js
       - uses: actions/upload-artifact@v4
         with:
           name: Agora-3D-anteprima
           path: preview/
-      - run: npx playwright install --with-deps chromium
       - run: |
           node preview/serve.cjs &
           node tests/agora-3d/smoke.mjs
