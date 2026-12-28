@@ -27,7 +27,7 @@ const aoTex=canvasTex((c,s)=>{let g=c.createRadialGradient(s/2,s/2,0,s/2,s/2,s/2
 function contact(p,x,z,w,d,y=.015){const o=mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({map:aoTex,transparent:true,depthWrite:false}),p,x,y,z,false);o.rotation.x=-Math.PI/2;return o}
 function archFrame(p,x,y,z,r,thick,depth,m=mat.trim){const s=new T.Shape();s.absarc(0,0,r+thick,0,Math.PI,false);s.lineTo(-r,0);s.absarc(0,0,r,Math.PI,0,true);s.closePath();return mesh(new T.ExtrudeGeometry(s,{depth,bevelEnabled:false,curveSegments:18}),m,p,x,y,z)}
 function facadeArch(p,x,z,w,y0,h,m=mat.trim){const r=w/2;box(p,m,x-r-.12,y0+(h-r)/2,z,.24,h-r,.28);box(p,m,x+r+.12,y0+(h-r)/2,z,.24,h-r,.28);archFrame(p,x,y0+h-r,z-.13,r,.24,.28,m)}
-function window(p,x,y,z,w=1.0,h=1.65){box(p,mat.trim,x,y,z,w+.24,h+.28,.17);box(p,mat.glass,x,y,z+.1,w,h,.12);box(p,mat.wood,x,y,z+.19,.08,h,.09);box(p,mat.wood,x,y+.05,z+.19,w,.07,.09);box(p,mat.stone,x,y-h/2-.06,z+.16,w+.34,.15,.45);for(const n of [-1,1]){box(p,mat.dark,x+n*(w/2+.24),y,z+.15,.38,h,.08);for(let k=0;k<8;k++)box(p,mat.metal,x+n*(w/2+.24),y-h/2+.16+k*h/8,z+.21,.35,.035,.04)}}
+function facadeWindow(p,x,y,z,w=1.0,h=1.65){box(p,mat.trim,x,y,z,w+.24,h+.28,.17);box(p,mat.glass,x,y,z+.1,w,h,.12);box(p,mat.wood,x,y,z+.19,.08,h,.09);box(p,mat.wood,x,y+.05,z+.19,w,.07,.09);box(p,mat.stone,x,y-h/2-.06,z+.16,w+.34,.15,.45);for(const n of [-1,1]){box(p,mat.dark,x+n*(w/2+.24),y,z+.15,.38,h,.08);for(let k=0;k<8;k++)box(p,mat.metal,x+n*(w/2+.24),y-h/2+.16+k*h/8,z+.21,.35,.035,.04)}}
 function planter(p,x,z){contact(p,x,z,2.4,2.4);cyl(p,mat.stone,x,.28,z,.57,.55,.69);cyl(p,mat.dark,x,.58,z,.59,.08);for(let i=0;i<8;i++){const a=i*2.4;sphere(p,i%2?mat.leaf:mat.plant,x+Math.cos(a)*.35,.67+rnd()*.3,z+Math.sin(a)*.35,.38,.35,.38)}}
 function palm(p,x,z,h=5){contact(p,x,z,3.8,3.8);const trunk=material(0x8e6e4a,wood,[1,4]);cyl(p,trunk,x,h/2,z,.18,h,.12);for(let i=0;i<16;i++)cyl(p,mat.wood,x,.15+i*h/17,z,.2,.04,.2,9);for(let i=0;i<9;i++){let a=i*2*Math.PI/9,g=group(p,x,h,z);g.rotation.y=a;const o=sphere(g,mat.leaf,0,-.1,1.05,.20,.27,1.55);o.rotation.x=.22;for(let j=0;j<4;j++){const f=sphere(g,mat.plant,(j%2?1:-1)*.25,-.22,j*.34+.5,.4,.06,.36);f.rotation.y=(j%2?1:-1)*.6}}}
 function lamp(p,x,z){contact(p,x,z,1.2,1.2);cyl(p,mat.stone,x,.15,z,.32,.3,.22);cyl(p,mat.metal,x,1.9,z,.07,3.65,.045);cyl(p,mat.metal,x,3.7,z,.3,.15,.14);box(p,new T.MeshStandardMaterial({color:0xffe6b2,emissive:0xffc277,emissiveIntensity:1.4}),x,3.84,z,.3,.32,.3);const roof=cyl(p,mat.metal,x,4.07,z,.27,.25,0,4);roof.rotation.y=Math.PI/4}
@@ -36,7 +36,7 @@ const locations=[{id:'studio',x:-12,z:-4.9,name:'Studio di registrazione',sign:'
 const colliders=[];
 function building(loc){const p=group(scene,loc.x,0,-9.6), wall=material(loc.color,stucco,[3,2]);
 const w=10.6,h=7.6,d=7.7;box(p,wall,0,h/2,-.6,w,h,d);box(p,mat.stone,0,.34,3.35,w+.25,.68,.4);box(p,mat.trim,0,4,3.4,w+.3,.23,.5);box(p,mat.trim,0,7.3,3.39,w+.4,.3,.55);
-for(let x of [-3.6,0,3.6])window(p,x,5.55,3.4,1.26,1.75);
+for(let x of [-3.6,0,3.6])facadeWindow(p,x,5.55,3.4,1.26,1.75);
 for(let xx of [-5.1,5.1])for(let i=0;i<7;i++)box(p,mat.trim,xx,.48+i*1.04,3.46,.26,.45,.22);
 const roofShape=new T.Shape();roofShape.moveTo(-w/2-.4,0);roofShape.lineTo(w/2+.4,0);roofShape.lineTo(0,1.6);roofShape.closePath();const roof=mesh(new T.ExtrudeGeometry(roofShape,{depth:d+.15,bevelEnabled:false}),mat.roof,p,0,h,-d/2-1.0); 
 box(p,mat.brick,-3.6,h+.75,-1.7,.64,1.5,.67);box(p,mat.trim,-3.6,h+1.55,-1.7,.88,.15,.9);
