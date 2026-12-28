@@ -18,7 +18,7 @@ def download(url,p,expected=None):
     b=get(url);p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(b)
     if expected and hashlib.md5(b).hexdigest()!=expected:raise RuntimeError("checksum mismatch: "+str(p))
 def files(id):return json.loads(get("https://api.polyhaven.com/files/"+id))
-defs={"paving":("cobblestone_floor_02","2k"),"plaster":("yellow_plaster","2k"),"wall":("plaster_stone_wall_01","2k"),"brick":("brick_wall_02","2k"),"stone":("coral_stone_wall","1k"),"roof":("clay_roof_tiles","1k"),"wood":("wood_floor","2k"),"agedwood":("worn_planks","1k")}
+defs={"paving":("cobblestone_floor_02","2k"),"plaster":("yellow_plaster","2k"),"wall":("plaster_stone_wall_01","2k"),"brick":("brick_wall_02","2k"),"stone":("coral_stone_wall","1k"),"roof":("clay_roof_tiles","1k"),"wood":("wood_floor","2k"),"agedwood":("worn_planks","1k"),"leather":("brown_leather","1k"),"carpet":("dirty_carpet","1k")}
 def pick(d,key,size,formats=("jpg","png")):
     sub=d.get(key) or d.get(next((k for k in d if k.lower()==key.lower()),""))
     if not sub:return None
@@ -58,9 +58,15 @@ def model(id,alias):
         if not dep.exists():download(urllib.parse.urljoin(f["url"],rel),dep)
     return str(p.relative_to(ROOT))
 def human():
-    p=ASSETS/"models"/"human.glb"
-    download("https://www.innerscene.com/api/library/idle-standing-jordan-3d-person-animated-1721c58f/download",p)
-    if p.read_bytes()[:4]!=b"glTF":raise RuntimeError("human asset not glTF")
+    p=ASSETS/"models"/"human-jeans.glb"
+    try:
+        download("https://grab3d.com/dl/man-in-t-shirt-rigged/man-in-t-shirt-rigged.glb",p)
+        if p.read_bytes()[:4]!=b"glTF":raise RuntimeError("human asset not glTF")
+    except Exception as e:
+        print("Alternative human unavailable",str(e),flush=True)
+        p=ASSETS/"models"/"human.glb"
+        download("https://www.innerscene.com/api/library/idle-standing-jordan-3d-person-animated-1721c58f/download",p)
+        if p.read_bytes()[:4]!=b"glTF":raise RuntimeError("fallback human asset not glTF")
     return str(p.relative_to(ROOT))
 def safe(key,fun):
     try:return (key,fun())

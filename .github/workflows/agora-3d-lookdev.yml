@@ -31,12 +31,12 @@ jobs:
           path: |
             lookdev-preview/assets
             lookdev-preview/manifest.json
-          key: agora-lookdev-assets-v1-${{ hashFiles('tests/agora-lookdev/fetch_assets.py','data/articles.json','data/episodes.json','data/content-catalog.json') }}
+          restore-keys: |
+            agora-lookdev-assets-v1-
+          key: agora-lookdev-assets-v2-${{ hashFiles('tests/agora-lookdev/fetch_assets.py','data/articles.json','data/episodes.json','data/content-catalog.json') }}
       - name: Scarica materiali fotografici e modelli con licenza CC0
         run: |
-          if [ ! -f lookdev-preview/manifest.json ]; then
-            python tests/agora-lookdev/fetch_assets.py
-          fi
+          python tests/agora-lookdev/fetch_assets.py
           node --check lookdev-preview/scene.js
       - name: Prepara avvio Windows
         run: |
