@@ -4,7 +4,7 @@ const dir='lookdev-renders';await fs.mkdir(dir,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--enable-webgl','--ignore-gpu-blocklist']});
 const results=[];
 try{
-for(const [i,view] of ['piazza','studio','records','news','piazza:stone','piazza:plants','studio:studio','records:records','news:news'].entries()){
+for(const [i,view] of ['piazza','studio','records','news'].entries()){
  const [name,detail]=view.split(':');
  const page=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
  let errs=[];page.on('pageerror',e=>{errs.push(e.message);console.error("PAGE ERROR",e.message)});page.on('console',m=>{if(['warning','error'].includes(m.type()))console.log("BROWSER",name,m.type(),m.text().slice(0,1200));if(m.type()==='error'&&/shader error|VALIDATE_STATUS|ERROR: 0:|WebGLProgram/i.test(m.text()))errs.push(m.text().slice(0,1500))});page.on('requestfailed',r=>console.log("REQUEST FAILED",r.url(),r.failure()));

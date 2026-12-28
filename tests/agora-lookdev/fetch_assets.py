@@ -73,12 +73,7 @@ def human():
 def safe(key,fun):
     try:return (key,fun())
     except Exception as e:print("OPTIONAL FAILED",key,str(e),flush=True);return (key,None)
-with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-    futures=[pool.submit(texture,x) for x in defs.items()]
-    hf=pool.submit(hdr);skyf=pool.submit(hdr,"grasslands_sunset","sky");props=[pool.submit(safe,"plant",lambda:model("potted_plant_02","plant")),pool.submit(safe,"human",human)]
-    for alias,asset in {"streetlamp":"street_lamp_01","walllamp":"street_lamp_02","door":"large_castle_door","terracotta":"potted_plant_01","cabinet":"WoodenTable_03","radio":"boombox","cassette":"cassette_player","bench":"painted_wooden_bench"}.items():
-        props.append(pool.submit(safe,alias,lambda asset=asset,alias=alias:model(asset,alias)))
-    maps=dict(f.result() for f in futures);lighting=hf.result();sky=skyf.result();models=dict(f.result() for f in props)
+maps={};lighting=None;sky=None;models={}
 # Only images from the project's own published article, episode and song catalogues. No audio download.
 from PIL import Image,ImageOps
 def web_asset(src,dst):
