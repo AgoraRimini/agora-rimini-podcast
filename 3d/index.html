@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#141b1a">
+<title>Agorà Rimini — La piazza 3D</title>
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
+</head>
+<body>
+<main id="stage" aria-label="Agorà Rimini 3D">
+  <div id="world"></div>
+  <div id="shade"></div>
+  <header><a class="brand" href="https://agorariminipodcast.it/"><span class="monogram">A</span><span>AGORÀ <small>RIMINI PODCAST</small></span></a><span id="location">PIAZZA AGORÀ</span><a class="classic" href="https://agorariminipodcast.it/">Sito classico ↗</a></header>
+  <nav aria-label="Destinazioni"><button data-room="studio"><span>◉</span> Studio</button><button data-room="records"><span>◈</span> Dischi</button><button data-room="news"><span>▤</span> Edicola</button><button id="more" aria-expanded="false">☰</button></nav>
+  <div id="links" hidden><a href="https://agorariminipodcast.it/#chi-siamo">Chi siamo</a><a href="https://agorariminipodcast.it/#contatti">Contatti</a><a href="https://agorariminipodcast.it/#speciali">Speciali e interviste</a><a href="https://app.agorariminipodcast.it/">App Agorà</a><a href="https://agorariminipodcast.it/#home">Trailer e ultima puntata</a></div>
+  <div id="loading" role="status">La piazza sta prendendo vita…</div>
+  <button id="enter" hidden><span>↵</span> <b>Entra</b></button>
+  <div id="controls"><div id="keyboard"><kbd>↑</kbd> <kbd>←</kbd> <kbd>↓</kbd> <kbd>→</kbd> Muoviti · <kbd>E</kbd> Entra</div><div id="stick" aria-label="Joystick virtuale"><div id="knob"></div></div></div>
+  <div id="map" aria-label="Mappa della piazza"><div class="map-line"></div><button data-room="studio" title="Studio" aria-label="Studio"></button><button data-room="records" title="Dischi" aria-label="Dischi"></button><button data-room="news" title="Edicola" aria-label="Edicola"></button><i id="mapplayer"></i></div>
+  <button id="back" hidden>← Torna in piazza</button>
+  <button id="full" aria-label="Schermo intero" title="Schermo intero">⛶</button>
+  <aside id="catalog" hidden aria-label="Catalogo">
+    <div class="catalog-head"><div><p id="catalog-sub"></p><h1 id="catalog-title"></h1></div><button id="close" aria-label="Chiudi catalogo">×</button></div>
+    <div class="filters"><input id="query" type="search" placeholder="Cerca nel catalogo" aria-label="Cerca nel catalogo"><select id="filter" aria-label="Filtra catalogo"></select></div>
+    <div id="status" role="status"></div>
+    <div id="items"></div>
+  </aside>
+  <section id="player" hidden aria-label="Contenuto selezionato"><div class="player-head"><strong id="player-title"></strong><button id="share">Condividi</button><button id="close-player" aria-label="Chiudi player">×</button></div><div id="playbody"></div></section>
+  <div id="error" hidden>La grafica 3D non è disponibile. <a href="https://agorariminipodcast.it/">Apri il sito classico</a> oppure ricarica da un browser compatibile con WebGL.</div>
+</main>
+<div id="rotate"><span>↻</span><h1>Ruota il dispositivo</h1><p>Agorà 3D si esplora in orizzontale.</p><a href="https://agorariminipodcast.it/">Sito classico</a></div>
+<script type="module">import('./main.js').catch(e=>{console.error(e);document.querySelector('#loading').hidden=true;document.querySelector('#error').hidden=false;});</script>
+</body></html>
+
