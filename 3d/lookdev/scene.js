@@ -166,7 +166,7 @@ function exteriorWorkshop(){
  function n2(u,v,k,seed){const ix=Math.floor(u*k),iy=Math.floor(v*k),fx=u*k-ix,fy=v*k-iy, a=fx*fx*(3-2*fx),b=fy*fy*(3-2*fy),get=(x,y)=>hash((x%k+k)%k,(y%k+k)%k,seed);return lerp(lerp(get(ix,iy),get(ix+1,iy),a),lerp(get(ix,iy+1),get(ix+1,iy+1),a),b)}
  function maps(kind,N,seed){
   const count=N*N,H=new Float32Array(count),rgba=()=>new Uint8Array(count*4),col=rgba(),rough=rgba(),ao=rgba(),height=rgba(),norm=rgba();
-  const base={stucco:[232,223,204], limestone:[194,183,161], cobble:[170,166,154], granite:[149,152,150], clay:[184,115,76], grout:[98,93,82], bark:[124,86,60], leaf:[162,188,119]}[kind];
+  const base={stucco:[232,223,204], limestone:[194,183,161], cobble:[170,166,154], granite:[149,152,150], clay:[194,141,108], grout:[98,93,82], bark:[121,108,90], leaf:[162,188,119]}[kind];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=x/N,v=y/N,I=y*N+x,J=I*4,n=n2(u,v,5,seed),m=n2(u,v,17,seed+7),f=n2(u,v,61,seed+13),q=n2(u,v,173,seed+27),g=hash(x,y,seed+2);
    let h=.50+(f-.5)*.11+(q-.5)*.10+(g-.5)*.06, shade=1+(n-.5)*.12+(m-.5)*.10+(f-.5)*.045, R=.87, A=.99, tint=0;
    if(kind==='stucco'){
@@ -181,12 +181,12 @@ function exteriorWorkshop(){
    }else if(kind==='clay'){
     const oxide=smooth(.57,.82,m*.65+n*.35),speck=smooth(.66,.94,q*g);
     h=.5+(f-.5)*.09+(q-.5)*.075+(g-.5)*.05-speck*.08;
-    shade=.99+(n-.5)*.19+(m-.5)*.17-oxide*.12-speck*.15;
+    shade=.99+(n-.5)*.20+(m-.5)*.21-oxide*.20-speck*.16;
     tint=(m-.5)*.13;R=.73+(q-.5)*.13;A=.99-speck*.08;
    }else if(kind==='bark'){
     const ridges=Math.abs(Math.sin((u*19+n*.85+f*.22)*Math.PI*2)), cracks=1-smooth(.08,.27,ridges);
     h=.34+.29*smooth(.0,.8,ridges)+.09*(m-.5)+.1*(q-.5)-cracks*.1;
-    shade=.84+.26*ridges+.14*(n-.5)+.15*(f-.5)-cracks*.14;R=.94;A=.69+.31*ridges;
+    shade=.77+.24*ridges+.22*(n-.5)+.21*(m-.5)+.11*(f-.5)-cracks*.16;R=.94;A=.69+.31*ridges;
    }else if(kind==='grout'){
     h=.43+.19*(q-.5)+.16*(g-.5);shade=.93+.18*(n-.5)+.13*(f-.5)+.13*(g-.5);R=.95;A=.8+.15*f;
    }else if(kind==='leaf'){
@@ -231,11 +231,11 @@ function coppoGeometry(convex,detail=9){
 }
 function coppiRoof(parent,w,d,h,rise,wall,zCenter=0,rotation=0,detail=true){
  const g=rootOf(parent,0,h+.075,zCenter);g.rotation.y=rotation;
- const span=Math.hypot(w/2,rise)+.24,angle=Math.atan2(rise,w/2),deck=extMat('clay',0x88624d),tileMat=extMat('clay',0xf3d4b8);
+ const span=Math.hypot(w/2,rise)+.24,angle=Math.atan2(rise,w/2),deck=extMat('clay',0x88624d),tileMat=extMat('clay',0xeee8df);
  // Gables and masonry eaves.
  const sh=new T.Shape();sh.moveTo(-w/2,0);sh.lineTo(0,rise);sh.lineTo(w/2,0);sh.closePath();for(let z of [-d/2,d/2-.19])obj(g,new T.ExtrudeGeometry(sh,{depth:.19,bevelEnabled:false}),wall,0,0,z);
  const tm=tileMat.clone();tm.side=T.DoubleSide;tm.onBeforeCompile=tileMat.onBeforeCompile;tm.customProgramCacheKey=tileMat.customProgramCacheKey;
- const colorPalette=[0xd3a181,0xe6b998,0xc17a59,0xe0aa80,0xa96c50,0xd7b39a,0xe3b48e,0xbe906f];
+ const colorPalette=[0xdab49c,0xe2c0a3,0xac9382,0xd8ae92,0xa98b76,0xd1b7a3,0xe9c5a8,0xc39c83];
  for(let side of [-1,1]){
   const pivot=rootOf(g,0,rise,0);if(side===-1)pivot.rotation.y=Math.PI;
   const pitch=rootOf(pivot);pitch.rotation.z=-angle;
@@ -281,6 +281,11 @@ function pavement(s){
  paveRect(s,-12.7,-3.15,-12.3,10.15,{...trim,width:.29,depth:.51});paveRect(s,12.3,-3.15,12.7,10.15,{...trim,width:.29,depth:.51});
  const small={width:.26,depth:.23,height:-.002,material:'granite',gap:.019,palette:[0xa2a19a,0xb1aaa0,0x939592,0xbfb9ad,0x9c9b96]};
  paveRect(s,-17.5,10.53,19.5,15.0,small);
+ // Extend both lateral streets and the foreground carriageway beyond the visible crop.
+ const road={...small,width:.38,depth:.31,palette:[0x92928d,0xa09d93,0xaaa79c,0x96948b,0xb0aca3]};
+ paveRect(s,-28,15.0,28,24.5,road);
+ paveRect(s,-26.0,-4.95,-17.2,15.0,road);
+ paveRect(s,19.2,-4.95,28.0,15.0,road);
  paveRect(s,-17.2,-4.95,-12.7,10.53,small);paveRect(s,12.7,-4.95,19.2,10.53,small);
  // Raised sidewalk with long ashlar slabs directly under the store fronts.
  paveRect(s,-12.5,-5.43,12.5,-3.53,{width:.82,depth:.54,height:.105,material:'limestone',gap:.014,palette:[0xe9e1d1,0xd9d3c5,0xcfc8ba,0xe3d8c6]});
@@ -328,7 +333,7 @@ function needleTuft(){
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vs,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();needleGeo=geo;return geo;
 }
 function maritimePine(s,x,z,h=6.7,R=2.35){
- const g=rootOf(s,x,0,z),bark=extMat('bark',0xe8c5a1),branches=extMat('bark',0xc5a18a);
+ const g=rootOf(s,x,0,z),bark=extMat('bark',0xdfd7c6),branches=extMat('bark',0xbfb2a0);
  const core=[V(0,0,0),V(-.09,h*.18,.02),V(.04,h*.42,-.055),V(.18,h*.62,.01),V(.32,h*.82,.09),V(.29,h*.96,.14)];
  barkBranch(g,core,[.37,.25,.19,.16,.10,.045],bark);
  for(let i=0;i<6;i++){let a=i*Math.PI/3;barkBranch(g,[V(Math.cos(a)*.56,.022,Math.sin(a)*.56),V(Math.cos(a)*.26,.08,Math.sin(a)*.26),V(0,.35,0)],[.045,.13,.14],bark)}
@@ -395,7 +400,7 @@ function urbanFabric(s){
  townhouse(s,{x:28.2,z:-1.6,w:7.1,d:8.4,h:10.1,color:0xc6b69b,shutter:0x6b5c45,orientation:-Math.PI/2,style:1,near:false});
 }
 function piazzaV4(){return withExteriorMaterials(()=>{
- const s=setupScene(true),solar=sunlight(s,[-31,18,24],[0,0,-4],4.6,32);s.userData.sun=solar;s.environmentIntensity=.75;s.fog=new T.Fog(0xcbb49c,68,124);
+ const s=setupScene(true),solar=sunlight(s,[-31,18,24],[0,0,-4],4.6,32);solar.color.set(0xffdfb6);s.userData.sun=solar;s.environmentIntensity=.76;s.fog=new T.Fog(0xcbb49c,68,124);
  pavement(s);
  const landmarks=[
  {kind:'studio',x:-8.1,z:-5.5,w:7.7,h:8.6,color:0xe7c2ac,shutter:0x625e4e,sign:'STUDIO AGORÀ',rows:2},
@@ -405,7 +410,7 @@ function piazzaV4(){return withExteriorMaterials(()=>{
  for(let k=0;k<landmarks.length;k++){const a=landmarks[k],p=facade(s,a);const side=rootOf(p,a.w/2+.085,0,-2.8);side.rotation.y=Math.PI/2;for(let j=0;j<2;j++)for(let row=0;row<2;row++)realWindow(side,-1.47+j*2.8,4.63+row*(a.h-4.9)/2,.12,.86,1.28,a.shutter);for(let y of [3.4,a.h-.22])box(side,M.stone,0,y,.07,5.55,.14,.29);for(let j=0;j<2;j++){let x=(j===0?-1:1)*a.w*.325;const g=rootOf(p,x,4.32,.56);box(g,M.terracotta,0,0,0,1.02,.21,.38,true,.6);for(let n=0;n<3;n++)realPlanter(g,-.31+.31*n,0,.26,n%2?'flower':'rosemary',.10);}}
  urbanFabric(s);
  // Pine trunks sit at the margins, with three landmark signs left clear.
- for(let [x,z,h,r] of [[-11.65,1.72,6.45,2.03],[12.25,2.25,6.85,2.18]]){cyl(s,M.stone,x,.028,z,.78,.12,.81,32);cyl(s,extMat('grout',0x76684b),x,.104,z,.63,.03,.63,30);maritimePine(s,x,z,h,r)}
+ for(let [x,z,h,r] of [[-11.65,1.72,6.45,2.03],[16.0,4.75,6.42,1.96]]){cyl(s,M.stone,x,.028,z,.78,.12,.81,32);cyl(s,extMat('grout',0x76684b),x,.104,z,.63,.03,.63,30);maritimePine(s,x,z,h,r)}
  // Pots with actual folded leaves, branching stems and small flowers.
  const pots=[[-12.6,-2.75,1.0,'rosemary'],[-9.5,-3.3,.83,'flower'],[-5.7,-2.9,1.09,'laurel'],[-2.8,-4.0,.76,'rosemary'],[4.4,-3.1,1.08,'flower'],[7.1,-3.0,.81,'laurel'],[11.7,-3.1,.94,'rosemary'],[-9.65,6.3,1.1,'laurel'],[10.8,7.25,1.0,'flower'],[-5.3,10.85,.88,'rosemary'],[6.1,11.0,.88,'laurel']];
  for(let [x,z,k,kind] of pots)realPlanter(s,x,z,k,kind);
@@ -413,13 +418,13 @@ function piazzaV4(){return withExteriorMaterials(()=>{
  bench(s,-9.6,5.7,.18);bench(s,11.1,6.2,-.14);
  // Historic portico joins a real lateral building instead of floating in an empty lot.
  for(let i=0;i<3;i++){const z=9.6-i*4.4;box(s,M.stone,-14.15,.22,z,.83,.40,.83,true,.8);cyl(s,M.stone,-14.15,2.04,z,.29,3.52,.25,28);box(s,M.stone,-14.15,3.86,z,.60,.25,.60,true,.6)}
- box(s,extMat('stucco',0xc6b39b),-14.15,4.33,5.2,.98,.79,11.1,true,1.2);
+ box(s,extMat('stucco',0xc6b39b),-14.15,4.33,5.2,.98,.79,11.1,true,1.2);coppiRoof(rootOf(s,-14.15,0,5.2),1.37,11.25,4.74,.44,extMat('stucco',0xd1bca6),0,0,true);
  for(let i=0;i<9;i++){cyl(s,M.metal,-12.2+i*3.0,.30,12.5,.073,.51,.052);ball(s,M.metal,-12.2+i*3,.59,12.5,.078);}
  for(let x of [-10.2,3.0,10.5]){const a=rootOf(s,x,0,-2.11);a.rotation.y=.12;for(let n of [-1,1])beam(a,M.darkWood,[n*.31,0,-.16],[n*.31,1.02,.08],.034);box(a,M.darkWood,0,.62,.10,.69,.66,.05);placard(a,x<0?'PODCAST':x<6?'VINILI':'ARTICOLI',0,.62,.136,.60,.55,'#252e26','#e1d6b7','bold 98px Georgia')}
  // Sparse original-scale pedestrians add life without blocking façades.
  function person(x,z,j){const p=rootOf(s,x,0,z);p.rotation.y=j*.8+.4;const shirt=std([0x4d5650,0x786754,0x667686,0x9a7563][j%4],.9),denim=std(0x353d40,.91),skin=std(0xc6a080,.82),shoes=std(0x30302b,.85);
   ball(p,shirt,0,1.20,0,.23,.36,.15);for(let n of [-1,1]){beam(p,denim,[n*.11,.93,0],[n*.12,.12,n*.09],.091);ball(p,shoes,n*.12,.075,n*.04,.087,.07,.144);beam(p,shirt,[n*.20,1.37,0],[n*.27,1.05,.015],.074);beam(p,skin,[n*.27,1.05,.015],[n*.24,.87,.04],.051)}cyl(p,skin,0,1.54,0,.067,.12);ball(p,skin,0,1.69,0,.111,.145,.117);ball(p,std(0x3e3630,.88),0,1.77,.027,.112,.07,.113);}
- person(-2.2,6.26,0);person(3.2,4.1,1);person(7.5,8.8,2);
+ person(-7.8,-1.7,0);person(5.7,1.8,2);
  return {scene:s,position:V(25,27,34),target:V(0,3.3,-4.2),span:23.1,mixer:null,avatar:false};
 })}
 function roomShell(s,clr,width=9.7,depth=7.8){box(s,M.stone,0,-.43,0,width+.56,.37,depth+.56);box(s,M.darkWood,0,-.22,0,width+.33,.12,depth+.33);box(s,M.wood,0,-.10,0,width,.19,depth,false,1.7);const wall=pbr('wall',clr,1,0,.48);box(s,wall,0,1.75,-depth/2,width,3.5,.25);box(s,wall,-width/2,1.75,0,.25,3.5,depth);box(s,M.darkWood,-width/2+.15,.1,0,.07,.2,depth);box(s,M.darkWood,0,.09,-depth/2+.15,width,.18,.08);box(s,M.stone,0,3.55,-depth/2,width+.2,.12,.34);box(s,M.stone,-width/2,3.55,0,.34,.12,depth+.2);for(let n of [-1,1]){box(s,M.stone,n*width/2,.12,depth/2,.35,.24,.35);}s.userData.sun=sunlight(s,[-10,7,10],[0,0,0],3.2,9);return {w:width,d:depth}}
