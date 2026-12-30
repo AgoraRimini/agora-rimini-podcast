@@ -1,4 +1,4 @@
-name: Agorà — Diorami statici 4K
+name: Agorà — Piazza mediterranea 4K
 on:
   push:
     branches: [agora-3d]
@@ -44,22 +44,22 @@ jobs:
       - name: Rendering effettivo Three.js in Chrome
         run: |
           node lookdev-preview/serve.cjs &
-          node tests/agora-lookdev/render.mjs
+          AGORA_SCENES=piazza node tests/agora-lookdev/render.mjs
       - name: Esporta visualizzatore statico con immagini 4K
         run: |
           mkdir -p static-preview/images
-          cp 3d/lookdev/static.html static-preview/index.html
-          cp 3d/lookdev/README.md static-preview/README.md
+          cp 3d/lookdev/piazza-static.html static-preview/index.html
+          cp 3d/lookdev/PIAZZA.md static-preview/README.md
           cp tests/agora-lookdev/AVVIA-STATICO.cmd static-preview/AVVIA.cmd
           python - <<'PY'
           from PIL import Image
           from pathlib import Path
-          for i,name in enumerate(['piazza','studio','records','news'],1):
+          for i,name in enumerate(['piazza'],1):
               im=Image.open(Path('lookdev-renders')/f'{i:02d}-{name}.png').convert('RGB')
               assert im.size==(3840,2160),im.size
               im.save(Path('static-preview/images')/f'{name}.webp',quality=94,method=6)
           PY
-          node tests/agora-lookdev/test-static.mjs
+          AGORA_SCENES=piazza node tests/agora-lookdev/test-static.mjs
       - name: Contact sheet renderizzata e verifica visiva
         if: always()
         run: |
@@ -67,25 +67,29 @@ jobs:
           from PIL import Image,ImageDraw
           from pathlib import Path
           import base64,io
-          files=sorted(Path("lookdev-renders").glob("0*.png"))
-          if not files:raise SystemExit(0)
-          sheet=Image.new("RGB",(1440,810),(24,24,24))
-          for i,f in enumerate(files[:4]):
-              im=Image.open(f).convert("RGB");im.thumbnail((720,405));sheet.paste(im,((i%2)*720,(i//2)*405))
-          sheet.save("lookdev-renders/00-contact-sheet.jpg",quality=88)
-          buf=io.BytesIO();sheet.save(buf,format="JPEG",quality=76,optimize=True)
-          s=base64.b64encode(buf.getvalue()).decode()
-          for n in range(0,len(s),3500):print("LOOKDEV_JPEG "+s[n:n+3500])
+          file=Path("lookdev-renders/01-piazza.png")
+          if not file.exists():raise SystemExit(0)
+          im=Image.open(file).convert("RGB")
+          sheet=im.resize((1920,1080),Image.Resampling.LANCZOS)
+          sheet.save("lookdev-renders/00-piazza-preview.jpg",quality=92)
+          # Full-size crops are also exported for quality inspection.
+          crops=[("coppi-facciate",(850,80,2650,980)),("pini-selciato",(0,820,1700,1800)),("pavimentazione",(1100,1180,3000,2160))]
+          for name,box in crops:
+              im.crop(box).save("lookdev-renders/detail-"+name+".jpg",quality=94)
+          for name,view in [("PREVIEW",sheet)]+[(name,im.crop(b).resize((1200,round((b[3]-b[1])*1200/(b[2]-b[0]))),Image.Resampling.LANCZOS)) for name,b in crops]:
+              buf=io.BytesIO();view.save(buf,format="JPEG",quality=82,optimize=True)
+              ss=base64.b64encode(buf.getvalue()).decode()
+              for n in range(0,len(ss),3500):print("PIAZZA_JPEG "+name+" "+ss[n:n+3500])
           PY
-      - name: Esporta quattro anteprime
+      - name: Esporta render piazza
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-Diorami-4K-renders
+          name: Agora-Piazza-4K-render
           path: lookdev-renders/
       - name: Consegna visualizzatore e materiali
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-Diorami-Statici-4K
+          name: Agora-Piazza-Statico-4K
           path: static-preview/

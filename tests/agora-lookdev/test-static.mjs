@@ -3,7 +3,7 @@ import path from 'node:path';import {pathToFileURL} from 'node:url';import asser
 const browser=await chromium.launch({channel:'chrome',headless:true});try{
  const page=await browser.newPage({viewport:{width:1600,height:900}});let errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto(pathToFileURL(path.resolve('static-preview/index.html')).href);
- for(const name of ['piazza','studio','records','news']){
+ for(const name of (process.env.AGORA_SCENES||'piazza,studio,records,news').split(',')){
   await page.locator('[data-scene="'+name+'"]').click();
   await page.waitForFunction(()=>document.querySelector('#art').complete&&document.querySelector('#art').naturalWidth===3840);
   assert.equal(await page.evaluate(()=>window.__staticViewer.scene),name);
@@ -15,5 +15,5 @@ const browser=await chromium.launch({channel:'chrome',headless:true});try{
   await page.locator('#zoom-reset').click();assert.equal(await page.evaluate(()=>window.__staticViewer.zoom),1);
   assert.equal(await page.locator('canvas').count(),0);
  }
- assert.deepEqual(errors,[]);console.log('PASS: 4 immagini 3840x2160; file locale, solo zoom, nessuna rotazione/canvas/WebGL.');
+ assert.deepEqual(errors,[]);console.log('PASS: immagini 3840x2160; file locale, solo zoom, nessuna rotazione/canvas/WebGL.');
 }finally{await browser.close()}
