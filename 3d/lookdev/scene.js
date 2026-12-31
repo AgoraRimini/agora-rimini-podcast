@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {makeWalker, exportWalkerAssets} from './piazza-walker.js';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RGBELoader} from 'three/addons/loaders/RGBELoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -12,7 +13,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 const $=q=>document.querySelector(q);
 const params=new URLSearchParams(location.search), clean=params.has('render');if(clean)document.body.classList.add('clean');
 const manifest=await fetch('./manifest.json').then(r=>{if(!r.ok)throw Error('Manifest materiali assente');return r.json()});
-const stage=$('#stage'),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:clean});
+const stage=$('#stage'),renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:clean,alpha:true});
 renderer.setPixelRatio(clean?1:Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;renderer.outputColorSpace=T.SRGBColorSpace;$('#canvas').append(renderer.domElement);
 const camera=new T.OrthographicCamera(-16,16,9,-9,.1,120),controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.enableRotate=false;controls.enablePan=false;controls.dampingFactor=.075;controls.maxDistance=32;controls.minDistance=2;controls.maxPolarAngle=Math.PI*.46;controls.minPolarAngle=Math.PI*.20;controls.minZoom=.65;controls.maxZoom=2.2;
 const texLoader=new T.TextureLoader(),gltfLoader=new GLTFLoader(),pmrem=new T.PMREMGenerator(renderer);
@@ -124,6 +125,37 @@ function plant(p,x,z,scale=1){if(plantModel){const g=plantModel.scene.clone(true
 function palm(p,x,z,h=5.5){const g=rootOf(p,x,0,z),trunk=pbr('agedwood',0x9b8064,1,0,.8),frond=std(0x4a633a,.83,0,{side:T.DoubleSide});contact(p,x,z,1.7,1.7);for(let i=0;i<28;i++){const t=i/28;cyl(g,trunk,Math.sin(t*.8)*.32,(i+.5)*h/28,0,.20*(1-t*.37),h/28,.19*(1-t*.37),12)}for(let i=0;i<16;i++){let a=i*2*Math.PI/16;const stem=rootOf(g,.26,h,0);stem.rotation.y=a;const pts=[];for(let k=0;k<=12;k++)pts.push(V(0,.35*Math.sin(k/12*Math.PI)-.85*(k/12)**2,.18+k/12*2.35));const curve=new T.CatmullRomCurve3(pts);obj(stem,new T.TubeGeometry(curve,20,.022,6,false),frond);for(let k=1;k<15;k++){const t=k/16,q=curve.getPoint(t),width=.54*Math.sin(t*Math.PI)+.08;for(let n of [-1,1]){const s=new T.Shape();s.moveTo(0,0);s.quadraticCurveTo(n*width*.85,.04,n*width,.54);s.quadraticCurveTo(n*width*.52,.24,0,.11);s.closePath();const f=obj(stem,new T.ShapeGeometry(s,4),frond,q.x,q.y,q.z,false);f.rotation.x=-Math.PI/2+.58+n*.15;f.rotation.z=n*.1}}}}
 function bench(p,x,z,rot=0){const model=scanned(p,'bench',x,0,z,.54,rot);if(model){contact(p,x,z,1.8,.75);return model}const g=rootOf(p,x,0,z);g.rotation.y=rot;contact(g,0,0,2.3,.9);for(let n of [-1,1]){beam(g,M.metal,[n*.74,0,.25],[n*.74,.47,.2],.045);beam(g,M.metal,[n*.74,0,-.3],[n*.74,.82,-.32],.045);beam(g,M.metal,[n*.74,.43,-.32],[n*.74,.43,.27],.045);ring(g,M.metal,n*.74,.62,.03,.19,.026).rotation.y=Math.PI/2}for(let i=0;i<5;i++){box(g,M.aged,0,.49,-.28+i*.135,1.86,.06,.113);box(g,M.aged,0,.66+i*.105,-.30,1.86,.087,.045)}}
 function awning(p,x,y,z,w,d,col){const g=rootOf(p,x,y,z),cloth=std(col,.92,0,{side:T.DoubleSide}),stripe=std(0xe9d8b8,.92,0,{side:T.DoubleSide});for(let i=0;i<14;i++){const xx=-w/2+(i+.5)*w/14,geo=new T.PlaneGeometry(w/14,d,1,12),pos=geo.attributes.position;for(let k=0;k<pos.count;k++){const t=(pos.getY(k)+d/2)/d;pos.setZ(k,.12*Math.sin(Math.PI*t)-.18*t)}geo.computeVertexNormals();const o=obj(g,geo,i%2?cloth:stripe,xx,-.13,d/2);o.rotation.x=-Math.PI/2+.14;const f=box(g,i%2?cloth:stripe,xx,-.28,d+.01,w/14,.23,.015);f.rotation.x=.07}beam(g,M.metal,[-w/2,-.28,d],[w/2,-.28,d],.025);for(let n of [-1,1])beam(g,M.metal,[n*(w/2-.1),-.48,0],[n*(w/2-.1),-.28,d],.024)}
+
+function shopSign(p,kind,txt,w){
+ // Three real shop signs, mounted to stonework with weathered edges and screws.
+ const scheme={studio:{base:'#462c28',edge:'#8e6745',ink:'#ead6a9',metal:0x9d8158,type:'700 154px Georgia',sub:'P O D C A S T'},records:{base:'#264239',edge:'#788572',ink:'#f0dfb8',metal:0x788476,type:'700 166px Georgia',sub:'D I S C H I   E   M U S I C A'},news:{base:'#ded0ae',edge:'#62734f',ink:'#263c32',metal:0x64745b,type:'700 162px Georgia',sub:'Q U O T I D I A N I   •   A R T I C O L I'}}[kind];
+ const y=3.30,z=.40,h=.53,g=rootOf(p,0,y,z),edge=std(scheme.metal,.55,.57),base=std(new T.Color(scheme.base),.72,.10),mount=std(0x444237,.82,.4);
+ // The placa is spaced off the fascia: backing, lip, individual brackets and rivets cast shadows.
+ for(const x of [-w*.40,w*.40]){box(g,mount,x,0,-.045,.14,.40,.21);for(const q of [-1,1])box(g,edge,x,q*.19,-.085,.10,.045,.12)}
+ box(g,base,0,0,.03,w,h,.115,true,.8);
+ box(g,edge,0,h*.48,.10,w+.035,.043,.12);box(g,edge,0,-h*.48,.10,w+.035,.043,.12);
+ for(const n of [-1,1])box(g,edge,n*w*.495,0,.10,.038,h,.12);
+ const map=texture((c,a,b)=>{
+   c.fillStyle=scheme.base;c.fillRect(0,0,a,b);const rng=(()=>{let k=12197+kind.length;return()=>((k=(Math.imul(k,1664525)+1013904223)>>>0)/4294967296)})();
+   for(let j=0;j<12000;j++){let v=rng(),x=rng()*a,y=rng()*b;c.fillStyle=v>.5?'rgba(234,216,185,.035)':'rgba(24,22,18,.04)';c.fillRect(x,y,1+rng()*4,1+rng()*2)}
+   for(let j=0;j<100;j++){c.strokeStyle='rgba(20,19,14,.06)';c.lineWidth=.8+rng();let x=rng()*a,y=rng()*b;c.beginPath();c.moveTo(x,y);c.lineTo(x+rng()*26,y+rng()*3);c.stroke();}
+   c.strokeStyle=scheme.edge;c.lineWidth=3;c.strokeRect(17,14,a-34,b-28);c.strokeStyle=scheme.ink;c.globalAlpha=.48;c.lineWidth=1.5;c.strokeRect(25,21,a-50,b-42);c.globalAlpha=1;
+   c.font=scheme.type;c.textAlign='center';c.textBaseline='middle';c.fillStyle=kind==='news'?'#f2dfbd':'#1f2722';c.fillText(txt,a/2+2,b*.43+4,a-94);c.fillStyle=scheme.ink;c.fillText(txt,a/2,b*.43,a-94);
+   c.font='600 32px Arial';c.fillStyle=scheme.ink;c.globalAlpha=.85;c.fillText(scheme.sub,a/2,b*.78,a-130);c.globalAlpha=1;
+ },2048,320);
+ const m=std(0xffffff,.68,kind==='news'?.22:.07,{map,envMapIntensity:.7});
+ obj(g,new T.PlaneGeometry(w-.09,h-.075),m,0,0,.163,false);
+ for(const x of [-w*.46,w*.46])for(const yy of [-h*.32,h*.32]){ball(g,edge,x,yy,.174,.022,.022,.013,true);box(g,mount,x,yy,.186,.020,.004,.002,false)}
+}
+function streetSign(p,x,z,kind,txt){
+ const g=rootOf(p,x,0,z);g.rotation.y=.12;
+ const wood=extMat('clay',0x584b3f),iron=std(0x363c32,.75,.35),chalk=std(0x343b32,.94);
+ for(let n of [-1,1]){beam(g,wood,[n*.34,.02,.28],[n*.34,1.10,0],.035);beam(g,wood,[n*.34,.02,-.30],[n*.34,1.10,0],.035);beam(g,iron,[n*.34,.24,.21],[n*.34,.24,-.25],.014);}
+ const board=rootOf(g,0,.63,.104);board.rotation.x=-.19;box(board,wood,0,0,0,.73,.79,.05);box(board,chalk,0,0,.034,.64,.70,.025);
+ const map=texture((c,w,h)=>{c.fillStyle='#353b32';c.fillRect(0,0,w,h);for(let k=0;k<120;k++){let x=(k*123.7)%w,y=(k*65.3)%h;c.fillStyle='rgba(225,219,189,.06)';c.fillRect(x,y,12,2)}c.strokeStyle='#c2b895';c.lineWidth=3;c.strokeRect(15,15,w-30,h-30);c.textAlign='center';c.fillStyle='#e3d6b7';c.font='bold 69px Georgia';c.fillText(txt,w/2,h*.45,w-60);c.font='38px Georgia';c.fillText(kind,w/2,h*.64,w-60);c.font='52px Georgia';c.fillText('↓',w/2,h*.82)},512,600);
+ obj(board,new T.PlaneGeometry(.61,.67),std(0xffffff,.95,0,{map}),0,0,.051,false);contact(p,x,z,1.0,1.0);
+}
+
 function facade(parent,opts){const {x,z,w,h,kind}=opts,p=rootOf(parent,x,0,z),depth=5.5,wall=extMat('stucco',opts.color),wallSide=extMat('stucco',opts.color);
 const yTop=3.35,upperH=h-yTop;
 box(p,wallSide,-w/2+.18,h/2,-depth/2,.36,h,depth);box(p,wallSide,w/2-.18,h/2,-depth/2,.36,h,depth);box(p,wall,0,h/2,-depth,w,h,.3);box(p,wall,0,h-.18,-depth/2,w,.36,depth);
@@ -148,7 +180,7 @@ for(let i=0;i<2;i++){let xx=bays[i===0?0:2];if(opts.kind!=='studio'){box(p,M.ter
 for(let n of [-1,1])for(let q=0;q<7;q++)box(p,M.stone,n*(w/2-.16),.45+q*.47,.26,.28,.29,.22);
 const roofH=opts.kind==='records'?1.32:opts.kind==='news'?1.43:1.23;coppiRoof(p,w,depth,h,roofH,wall,-depth*.5,0,true);
 box(p,M.brick,-w*.22,h+.86,-depth*.7,.62,1.4,.62);box(p,M.stone,-w*.22,h+1.53,-depth*.7,.8,.15,.8);
-const boardBg=kind==='studio'?'#643d32':kind==='records'?'#254536':'#314c3b';box(p,M.darkWood,0,3.30,.38,w*.69,.56,.13);placard(p,opts.sign,0,3.30,.458,w*.66,.50,boardBg,'#e5cb9a','bold 118px Georgia');
+shopSign(p,kind,opts.sign,w*.72);
 for(let n of [-1,1])lantern(p,n*w*.42,2.55,.44,true);
 if(kind==='records'||kind==='news')awning(p,0,2.93,.40,w*.91,1.18,kind==='records'?0x4b5240:0x355b47);
 if(kind==='studio'){const on=placard(p,'ON AIR',0,2.45,.44,.67,.26,'#6b2120','#fff0d0','bold 130px Arial',false);on.material.emissive=new T.Color(0x9e251c);on.material.emissiveIntensity=.75;point(p,0xef924b,11,[0,2.4,.65],3)}
@@ -420,11 +452,11 @@ function piazzaV4(){return withExteriorMaterials(()=>{
  for(let i=0;i<3;i++){const z=9.6-i*4.4;box(s,M.stone,-14.15,.22,z,.83,.40,.83,true,.8);cyl(s,M.stone,-14.15,2.04,z,.29,3.52,.25,28);box(s,M.stone,-14.15,3.86,z,.60,.25,.60,true,.6)}
  box(s,extMat('stucco',0xc6b39b),-14.15,4.33,5.2,.98,.79,11.1,true,1.2);coppiRoof(rootOf(s,-14.15,0,5.2),1.37,11.25,4.74,.44,extMat('stucco',0xd1bca6),0,0,true);
  for(let i=0;i<9;i++){cyl(s,M.metal,-12.2+i*3.0,.30,12.5,.073,.51,.052);ball(s,M.metal,-12.2+i*3,.59,12.5,.078);}
- for(let x of [-10.2,3.0,10.5]){const a=rootOf(s,x,0,-2.11);a.rotation.y=.12;for(let n of [-1,1])beam(a,M.darkWood,[n*.31,0,-.16],[n*.31,1.02,.08],.034);box(a,M.darkWood,0,.62,.10,.69,.66,.05);placard(a,x<0?'PODCAST':x<6?'VINILI':'ARTICOLI',0,.62,.136,.60,.55,'#252e26','#e1d6b7','bold 98px Georgia')}
+ streetSign(s,-10.2,-2.11,'Ascolta','PODCAST');streetSign(s,3.0,-2.11,'Ascolta','VINILI');streetSign(s,10.5,-2.11,'Leggi','ARTICOLI');
  // Sparse original-scale pedestrians add life without blocking façades.
  function person(x,z,j){const p=rootOf(s,x,0,z);p.rotation.y=j*.8+.4;const shirt=std([0x4d5650,0x786754,0x667686,0x9a7563][j%4],.9),denim=std(0x353d40,.91),skin=std(0xc6a080,.82),shoes=std(0x30302b,.85);
   ball(p,shirt,0,1.20,0,.23,.36,.15);for(let n of [-1,1]){beam(p,denim,[n*.11,.93,0],[n*.12,.12,n*.09],.091);ball(p,shoes,n*.12,.075,n*.04,.087,.07,.144);beam(p,shirt,[n*.20,1.37,0],[n*.27,1.05,.015],.074);beam(p,skin,[n*.27,1.05,.015],[n*.24,.87,.04],.051)}cyl(p,skin,0,1.54,0,.067,.12);ball(p,skin,0,1.69,0,.111,.145,.117);ball(p,std(0x3e3630,.88),0,1.77,.027,.112,.07,.113);}
- person(-7.8,-1.7,0);person(5.7,1.8,2);
+ // Un solo visitatore mobile nel visualizzatore; nessun personaggio duplicato nel fondale.
  return {scene:s,position:V(25,27,34),target:V(0,3.3,-4.2),span:23.1,mixer:null,avatar:false};
 })}
 function roomShell(s,clr,width=9.7,depth=7.8){box(s,M.stone,0,-.43,0,width+.56,.37,depth+.56);box(s,M.darkWood,0,-.22,0,width+.33,.12,depth+.33);box(s,M.wood,0,-.10,0,width,.19,depth,false,1.7);const wall=pbr('wall',clr,1,0,.48);box(s,wall,0,1.75,-depth/2,width,3.5,.25);box(s,wall,-width/2,1.75,0,.25,3.5,depth);box(s,M.darkWood,-width/2+.15,.1,0,.07,.2,depth);box(s,M.darkWood,0,.09,-depth/2+.15,width,.18,.08);box(s,M.stone,0,3.55,-depth/2,width+.2,.12,.34);box(s,M.stone,-width/2,3.55,0,.34,.12,depth+.2);for(let n of [-1,1]){box(s,M.stone,n*width/2,.12,depth/2,.35,.24,.35);}s.userData.sun=sunlight(s,[-10,7,10],[0,0,0],3.2,9);return {w:width,d:depth}}
@@ -556,6 +588,6 @@ document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>selectScene(b
 function tick(){if(!active)return;controls.update();camera.updateMatrixWorld();if(!clean&&active.mixer)active.mixer.update(.016);
  if(volume){const u=volume.uniforms;u.invProj.value.copy(camera.projectionMatrixInverse);u.camWorld.value.copy(camera.matrixWorld);const sun=active.scene.userData.sun;
  if(sun){if(!sun.shadow.map){renderer.render(active.scene,camera);}u.tShadow.value=sun.shadow.map?.texture||null;u.sunMatrix.value.copy(sun.shadow.matrix);u.sunDir.value.copy(sun.position.clone().sub(sun.target.position).normalize());} }
- composer.render();if(clean){renderer.getContext().finish();window.__ready=true;return;}if(++frames===3)window.__ready=true;requestAnimationFrame(tick);
+ composer.render();if(clean){renderer.getContext().finish();if(window.__scene==='piazza')window.__exportWalker=()=>exportWalkerAssets(T,renderer,active.scene,camera,env,makeWalker);window.__ready=true;return;}if(++frames===3)window.__ready=true;requestAnimationFrame(tick);
 }
 tick();

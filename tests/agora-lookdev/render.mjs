@@ -11,6 +11,11 @@ for(const [i,view] of (process.env.AGORA_SCENES||'piazza,studio,records,news').s
  await page.goto('http://127.0.0.1:4175/?render=1&scene='+name+(detail?'&detail='+detail:''),{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__ready===true||window.__error,undefined,{timeout:240000}).catch(e=>{console.error(e.message);throw e});
  const error=await page.evaluate(()=>window.__error);if(error)throw Error(error);
  const metadata=await page.evaluate(()=>window.__metadata);if(name==='piazza'&&(!metadata?.exterior?.individualCoppi||!metadata?.exterior?.meshPaving||metadata.exterior.pines!=='maritime'))throw Error('Metadati piazza incompleti');if(metadata?.camera!=='orthographic')throw Error('Versione non ortografica: '+JSON.stringify(metadata));const file=String(i+1).padStart(2,'0')+'-'+name+(detail?'-'+detail:'')+'.png';await page.screenshot({path:dir+'/'+file,timeout:180000});results.push({name,detail,file,metadata,errors:errs});console.log('RENDER COMPLETED',name,JSON.stringify(metadata));
+ if(name==='piazza'){
+  const data=await page.evaluate(()=>window.__exportWalker());
+  await fs.writeFile(dir+'/game-data.js','window.AGORA_DATA='+JSON.stringify(data)+';\n');
+  console.log('WALKER EXPORT',data.version,data.sprite,data.depthSize,data.colors.length,data.backgroundDepth.length);
+ }
  await page.close();
 }
 await fs.writeFile(dir+'/render-report.json',JSON.stringify(results,null,2));

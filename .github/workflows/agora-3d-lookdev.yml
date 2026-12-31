@@ -25,7 +25,7 @@ jobs:
           mkdir -p lookdev-preview/vendor
           cp -r node_modules/three/build node_modules/three/examples/jsm lookdev-preview/vendor/
           cp node_modules/three/LICENSE lookdev-preview/vendor/LICENSE
-          cp 3d/lookdev/index.html 3d/lookdev/scene.js lookdev-preview/
+          cp 3d/lookdev/index.html 3d/lookdev/scene.js 3d/lookdev/piazza-walker.js lookdev-preview/
       - uses: actions/cache@v4
         with:
           path: |
@@ -49,6 +49,8 @@ jobs:
         run: |
           mkdir -p static-preview/images
           cp 3d/lookdev/piazza-static.html static-preview/index.html
+          cp 3d/lookdev/piazza-navigation.js 3d/lookdev/piazza-player.js static-preview/
+          mv lookdev-renders/game-data.js static-preview/game-data.js
           cp 3d/lookdev/PIAZZA.md static-preview/README.md
           cp tests/agora-lookdev/AVVIA-STATICO.cmd static-preview/AVVIA.cmd
           python - <<'PY'
@@ -76,7 +78,13 @@ jobs:
           crops=[("coppi-facciate",(850,80,2650,980)),("pini-selciato",(0,820,1700,1800)),("pavimentazione",(1100,1180,3000,2160))]
           for name,box in crops:
               im.crop(box).save("lookdev-renders/detail-"+name+".jpg",quality=94)
-          for name,view in [("PREVIEW",sheet)]+[(name,im.crop(b).resize((1200,round((b[3]-b[1])*1200/(b[2]-b[0]))),Image.Resampling.LANCZOS)) for name,b in crops]:
+          game=Path("lookdev-renders/game-view.png")
+          gameviews=[]
+          if game.exists():
+              gm=Image.open(game).convert("RGB");gameviews.append(("GAME",gm.resize((1600,900),Image.Resampling.LANCZOS)))
+          detail=Path("lookdev-renders/game-detail.png")
+          if detail.exists():gameviews.append(("PLAYER",Image.open(detail).convert("RGB")))
+          for name,view in [("PREVIEW",sheet)]+gameviews+[(name,im.crop(b).resize((1200,round((b[3]-b[1])*1200/(b[2]-b[0]))),Image.Resampling.LANCZOS)) for name,b in crops]:
               buf=io.BytesIO();view.save(buf,format="JPEG",quality=82,optimize=True)
               ss=base64.b64encode(buf.getvalue()).decode()
               for n in range(0,len(ss),3500):print("PIAZZA_JPEG "+name+" "+ss[n:n+3500])
@@ -85,11 +93,11 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-Piazza-4K-render
+          name: Agora-Piazza-V5-render
           path: lookdev-renders/
       - name: Consegna visualizzatore e materiali
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: Agora-Piazza-Statico-4K
+          name: Agora-Piazza-V5-Interattiva-4K
           path: static-preview/
